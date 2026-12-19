@@ -216,6 +216,7 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
     private void showHandwritingDialog() {
         View view = LayoutInflater.from(this).inflate(R.layout.dialog_handwriting, null);
         HandwritingView handwritingView = view.findViewById(R.id.handwritingView);
+        TextView tvToolDesc = view.findViewById(R.id.tvToolDesc);
         ChipGroup chipGroupTools = view.findViewById(R.id.chipGroupTools);
         SwitchMaterial switchStylusOnly = view.findViewById(R.id.switchStylusOnly);
         MaterialButton btnUndo = view.findViewById(R.id.btnUndoStroke);
@@ -224,12 +225,16 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
         chipGroupTools.setOnCheckedStateChangeListener((group, checkedIds) -> {
             if (checkedIds.contains(R.id.chipToolPencil)) {
                 handwritingView.setToolType(HandwritingView.ToolType.PENCIL);
+                tvToolDesc.setText(R.string.tool_desc_pencil);
             } else if (checkedIds.contains(R.id.chipToolFountain)) {
                 handwritingView.setToolType(HandwritingView.ToolType.FOUNTAIN);
+                tvToolDesc.setText(R.string.tool_desc_fountain);
             } else if (checkedIds.contains(R.id.chipToolBrush)) {
                 handwritingView.setToolType(HandwritingView.ToolType.BRUSH);
+                tvToolDesc.setText(R.string.tool_desc_brush);
             } else {
                 handwritingView.setToolType(HandwritingView.ToolType.PEN);
+                tvToolDesc.setText(R.string.tool_desc_pen);
             }
         });
 

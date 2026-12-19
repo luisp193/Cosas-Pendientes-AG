@@ -47,4 +47,8 @@
     <string name="tool_fountain">Pluma</string>
     <string name="tool_brush">Pincel</string>
     <string name="spen_color_label">Color:</string>
+    <string name="tool_desc_pen">Boli: trazo fino, sólido y uniforme.</string>
+    <string name="tool_desc_pencil">Lápiz grafito: textura de papel rugoso. Inclina el S Pen para sombrear.</string>
+    <string name="tool_desc_fountain">Pluma estilo Montblanc: plumín oblicuo con bajadas gruesas, trazos finos y sombreado de tinta.</string>
+    <string name="tool_desc_brush">Pincel: cerdas expresivas sensibles a la presión y velocidad.</string>
 </resources>

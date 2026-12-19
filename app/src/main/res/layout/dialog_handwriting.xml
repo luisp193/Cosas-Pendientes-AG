@@ -11,17 +11,19 @@
     android:paddingBottom="8dp">
 
     <TextView
+        android:id="@+id/tvToolDesc"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="@string/spen_hint"
-        android:textColor="@color/text_secondary"
-        android:textSize="12sp" />
+        android:text="@string/tool_desc_pen"
+        android:textColor="@color/primary_dark"
+        android:textSize="12sp"
+        android:textStyle="italic" />
 
     <!-- Tool selector: Boli, Lápiz, Pluma, Pincel -->
     <HorizontalScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="6dp"
         android:scrollbars="none">
 
         <com.google.android.material.chip.ChipGroup
@@ -173,7 +175,7 @@
 
     <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
-        android:layout_height="290dp"
+        android:layout_height="330dp"
         android:layout_marginTop="6dp"
         app:cardCornerRadius="12dp"
         app:cardElevation="0dp"
