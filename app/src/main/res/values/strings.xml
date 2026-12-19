@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Cosas Pendientes</string>
+    <string name="subtitle_empty">No tienes tareas guardadas</string>
+    <string name="filter_all">Todas</string>
+    <string name="filter_pending">Pendientes</string>
+    <string name="filter_done">Hechas</string>
+    <string name="add_task">Nueva tarea</string>
+    <string name="dialog_title">Apuntar tarea pendiente</string>
+    <string name="hint_task">¿Qué tienes pendiente?</string>
+    <string name="label_deadline">Plazo para realizarla</string>
+    <string name="choose_date">Elegir fecha</string>
+    <string name="save">Guardar</string>
+    <string name="cancel">Cancelar</string>
+    <string name="delete">Eliminar</string>
+    <string name="empty_title">Lista vacía</string>
+    <string name="empty_desc">Pulsa el botón + para añadir tu primera tarea con plazo.</string>
+    <string name="error_empty_task">Escribe qué tarea quieres apuntar.</string>
+    <string name="error_empty_date">Selecciona un plazo para la tarea.</string>
+    <string name="task_saved">Tarea guardada</string>
+    <string name="task_deleted">Tarea eliminada</string>
+    <string name="delete_confirm_title">Eliminar tarea</string>
+    <string name="delete_confirm_msg">¿Seguro que quieres eliminar esta tarea?</string>
+    <string name="quick_today">Hoy</string>
+    <string name="quick_tomorrow">Mañana</string>
+    <string name="quick_week">+7 días</string>
+</resources>
