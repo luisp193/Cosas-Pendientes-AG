@@ -6,7 +6,8 @@ Aplicación Android sencilla para apuntar tareas pendientes con fecha límite (p
 
 | Versión | Archivo | Novedades |
 | --- | --- | --- |
-| **V5** (`1.4.0`) — Actual | [CosasPendientes_V5.apk](https://github.com/luisp193/Cosas-Pendientes-AG/raw/main/releases/CosasPendientes_V5.apk) | Motor realista de trazos: **Pluma estilo Montblanc** (plumín oblicuo con bajadas gruesas, trazos finos y sombreado de tinta), **Lápiz** con textura real de grafito sobre papel rugoso e inclinación S Pen, **Boli** monolinea y **Pincel** de cerdas expresivas |
+| **V6** (`1.5.0`) — Actual | [CosasPendientes_V6.apk](https://github.com/luisp193/Cosas-Pendientes-AG/raw/main/releases/CosasPendientes_V6.apk) | **Lápiz de grafito real** (trazo continuo enmascarado píxel a píxel con textura real de papel rugoso mediante `BitmapShader`, presión HB→4B, capas acumulables y sombreado inclinado S Pen) + proporciones refinadas de **Pluma estilo Montblanc** |
+| **V5** (`1.4.0`) | [CosasPendientes_V5.apk](https://github.com/luisp193/Cosas-Pendientes-AG/raw/main/releases/CosasPendientes_V5.apk) | Motor realista de trazos: Pluma estilo Montblanc, Lápiz, Boli y Pincel |
 | **V4** (`1.3.0`) | [CosasPendientes_V4.apk](https://github.com/luisp193/Cosas-Pendientes-AG/raw/main/releases/CosasPendientes_V4.apk) | Selector de herramientas (**Boli**, **Lápiz**, **Pluma**, **Pincel**) y paleta de 6 colores básicos en el lienzo S Pen |
 | **V3** (`1.2.0`) | [CosasPendientes_V3.apk](https://github.com/luisp193/Cosas-Pendientes-AG/raw/main/releases/CosasPendientes_V3.apk) | Botón `+ Nueva tarea` ajustado sobre la barra de botones de Android y soporte para **S Pen** (escritura a texto y lienzo manuscrito) |
 | **V2** (`1.1.0`) | [CosasPendientes_V2.apk](https://github.com/luisp193/Cosas-Pendientes-AG/raw/main/releases/CosasPendientes_V2.apk) | Fotos opcionales desde Galería o Cámara, miniatura y visor ampliado |
@@ -14,7 +15,7 @@ Aplicación Android sencilla para apuntar tareas pendientes con fecha límite (p
 
 ### Cómo instalarla en Android
 
-1. Descarga el archivo `.apk` más reciente (`CosasPendientes_V5.apk`) desde tu móvil.
+1. Descarga el archivo `.apk` más reciente (`CosasPendientes_V6.apk`) desde tu móvil.
 2. Ábrelo desde las notificaciones o el gestor de archivos.
 3. Si Android lo solicita, permite instalar aplicaciones de orígenes desconocidos para tu navegador o gestor de archivos.
 4. Para actualizar desde una versión anterior, instala la nueva APK encima sin desinstalar la app para conservar tus tareas guardadas.
