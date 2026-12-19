@@ -22,5 +22,7 @@ gradle assembleDebug
 El archivo APK generado queda en:
 
 ```text
-app/build/outputs/apk/debug/app-debug.apk
+app/build/outputs/apk/debug/CosasPendientes_V<version>.apk
 ```
+
+Por ejemplo, para la versión 2: `CosasPendientes_V2.apk`.
