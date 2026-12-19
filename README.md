@@ -1,15 +1,39 @@
 # Cosas Pendientes
 
-Aplicación Android sencilla para apuntar tareas pendientes con fecha límite (plazo), guardarlas automáticamente con la fecha de creación y consultarlas en formato listado.
+Aplicación Android sencilla para apuntar tareas pendientes con fecha límite (plazo), adjuntar fotos opcionales, guardarlas automáticamente con la fecha de creación y consultarlas en formato listado.
+
+## Descargar APK
+
+| Versión | Archivo | Novedades |
+| --- | --- | --- |
+| **V2** (`1.1.0`) — Actual | [CosasPendientes_V2.apk](https://github.com/luisp193/Cosas-Pendientes-AG/raw/main/releases/CosasPendientes_V2.apk) | Fotos opcionales desde Galería o Cámara, miniatura y visor ampliado |
+| **V1** (`1.0.0`) | [CosasPendientes_V1.apk](https://github.com/luisp193/Cosas-Pendientes-AG/raw/main/releases/CosasPendientes_V1.apk) | Versión inicial con tareas, plazos, guardado con fecha y listado |
+
+### Cómo instalarla en Android
+
+1. Descarga el archivo `.apk` más reciente (`CosasPendientes_V2.apk`) desde tu móvil.
+2. Ábrelo desde las notificaciones o el gestor de archivos.
+3. Si Android lo solicita, permite instalar aplicaciones de orígenes desconocidos para tu navegador o gestor de archivos.
+4. Para actualizar desde una versión anterior, instala la nueva APK encima sin desinstalar la app para conservar tus tareas guardadas.
 
 ## Características
 
 - **Añadir tarea pendiente**: diálogo rápido desde el botón `+ Nueva tarea` para escribir qué quieres apuntar y elegir el plazo.
-- **Fotos opcionales**: adjunta una foto desde la **Galería** o haciendo una con la **Cámara**, con miniatura en el listado y visor ampliado al tocarla.
 - **Selección de plazo**: accesos rápidos (**Hoy**, **Mañana**, **+7 días**) o calendario completo (`DatePickerDialog`).
-- **Guardado con fecha**: cada tarea almacena de forma persistente en el dispositivo (`SharedPreferences` + JSON) su fecha de creación y su plazo.
-- **Listado organizado**: las tareas pendientes aparecen primero ordenadas por el plazo más cercano, con indicadores de estado (**Vencida**, **Vence hoy**, **Vence mañana**, **En X días**, **Completada**).
-- **Filtros y acciones**: filtra por *Todas*, *Pendientes* o *Hechas*, marca tareas como completadas o elimínalas con confirmación.
+- **Fotos opcionales**: adjunta una foto desde la **Galería** o haciendo una con la **Cámara** (sin permisos extra de almacenamiento), con vista previa, botón para quitarla, miniatura en el listado y visor ampliado al tocarla.
+- **Guardado local con fecha**: cada tarea se guarda en el dispositivo (`SharedPreferences` + JSON) junto con su fecha de creación (`Guardada el dd/MM/yyyy HH:mm`) y su plazo (`dd/MM/yyyy`). Las fotos se copian y redimensionan (máx. 1280 px, JPEG) en el almacenamiento interno de la app.
+- **Listado organizado**: las tareas pendientes aparecen primero ordenadas por el plazo más cercano, con indicadores de color (**Vencida**, **Vence hoy**, **Vence mañana**, **En X días**, **Completada**).
+- **Filtros y gestión**: filtra por *Todas*, *Pendientes* o *Hechas*, marca tareas como completadas o elimínalas con confirmación (borrando también su foto asociada).
+
+## Convención de versiones
+
+Las APKs generadas por Gradle usan automáticamente el formato:
+
+```text
+CosasPendientes_V<x>.apk
+```
+
+donde `<x>` es el `versionCode` configurado en `app/build.gradle` (por ejemplo, `CosasPendientes_V2.apk`).
 
 ## Compilar la APK
 
@@ -25,4 +49,11 @@ El archivo APK generado queda en:
 app/build/outputs/apk/debug/CosasPendientes_V<version>.apk
 ```
 
-Por ejemplo, para la versión 2: `CosasPendientes_V2.apk`.
+## Estructura del proyecto
+
+- `app/src/main/java/com/luisp193/cosaspendientes/MainActivity.java` — pantalla principal, diálogo de alta, selector de fechas, filtros, cámara/galería y visor de fotos.
+- `app/src/main/java/com/luisp193/cosaspendientes/TaskAdapter.java` — adaptador del `RecyclerView`, miniaturas y etiquetas de vencimiento.
+- `app/src/main/java/com/luisp193/cosaspendientes/TaskStorage.java` — persistencia local offline (`SharedPreferences` + JSON).
+- `app/src/main/java/com/luisp193/cosaspendientes/TaskItem.java` — modelo de datos de cada tarea.
+- `app/src/main/java/com/luisp193/cosaspendientes/PhotoUtils.java` — guardado, redimensionado, carga y borrado de fotos internas.
+- `releases/` — APKs compiladas listas para descargar.
