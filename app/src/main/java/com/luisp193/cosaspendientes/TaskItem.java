@@ -14,6 +14,10 @@ public class TaskItem {
     public final long createdAtMillis;
     public final List<String> photoPaths;
     public boolean completed;
+    public int reminderHour;
+    public int reminderMinute;
+    public boolean reminderEnabled;
+    public long calendarEventId;
 
     public TaskItem(
             String id,
@@ -21,7 +25,11 @@ public class TaskItem {
             long dueDateMillis,
             long createdAtMillis,
             boolean completed,
-            List<String> photoPaths
+            List<String> photoPaths,
+            int reminderHour,
+            int reminderMinute,
+            boolean reminderEnabled,
+            long calendarEventId
     ) {
         this.id = id;
         this.title = title;
@@ -36,10 +44,18 @@ public class TaskItem {
                 }
             }
         }
+        this.reminderHour = reminderHour;
+        this.reminderMinute = reminderMinute;
+        this.reminderEnabled = reminderEnabled;
+        this.calendarEventId = calendarEventId;
     }
 
     public boolean hasPhotos() {
         return !photoPaths.isEmpty();
+    }
+
+    public boolean isInCalendar() {
+        return calendarEventId > 0L;
     }
 
     public JSONObject toJson() throws JSONException {
@@ -49,13 +65,16 @@ public class TaskItem {
         obj.put("dueDateMillis", dueDateMillis);
         obj.put("createdAtMillis", createdAtMillis);
         obj.put("completed", completed);
+        obj.put("reminderHour", reminderHour);
+        obj.put("reminderMinute", reminderMinute);
+        obj.put("reminderEnabled", reminderEnabled);
+        obj.put("calendarEventId", calendarEventId);
 
         JSONArray photosArray = new JSONArray();
         for (String path : photoPaths) {
             photosArray.put(path);
         }
         obj.put("photoPaths", photosArray);
-        // Keep legacy field populated with first photo for seamless downgrades/compatibility
         obj.put("photoPath", photoPaths.isEmpty() ? "" : photoPaths.get(0));
         return obj;
     }
@@ -71,7 +90,6 @@ public class TaskItem {
                 }
             }
         } else {
-            // Migrate legacy single photoPath from V1-V6
             String legacy = obj.optString("photoPath", "");
             if (!legacy.isEmpty()) {
                 paths.add(legacy);
@@ -84,7 +102,11 @@ public class TaskItem {
                 obj.getLong("dueDateMillis"),
                 obj.getLong("createdAtMillis"),
                 obj.optBoolean("completed", false),
-                paths
+                paths,
+                obj.optInt("reminderHour", 9),
+                obj.optInt("reminderMinute", 0),
+                obj.optBoolean("reminderEnabled", true),
+                obj.optLong("calendarEventId", -1L)
         );
     }
 }

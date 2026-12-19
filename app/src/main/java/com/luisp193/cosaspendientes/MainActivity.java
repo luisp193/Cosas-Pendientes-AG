@@ -1,6 +1,8 @@
 package com.luisp193.cosaspendientes;
 
+import android.Manifest;
 import android.app.DatePickerDialog;
+import android.app.TimePickerDialog;
 import android.content.ActivityNotFoundException;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -79,11 +81,32 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
 
     private ActivityResultLauncher<String> galleryLauncher;
     private ActivityResultLauncher<Uri> cameraLauncher;
+    private ActivityResultLauncher<String[]> permissionsLauncher;
+    private boolean sendTestAlertAfterPermission = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+
+        ReminderScheduler.ensureChannel(this);
+
+        permissionsLauncher = registerForActivityResult(
+                new ActivityResultContracts.RequestMultiplePermissions(),
+                results -> {
+                    syncUnsyncedPendingTasksToCalendar();
+                    ReminderScheduler.rescheduleAll(this);
+                    if (sendTestAlertAfterPermission) {
+                        sendTestAlertAfterPermission = false;
+                        if (ReminderScheduler.hasNotificationPermission(this)) {
+                            ReminderScheduler.showTestNotification(this);
+                            Toast.makeText(this, R.string.test_alert_sent, Toast.LENGTH_SHORT).show();
+                        } else {
+                            Toast.makeText(this, R.string.permissions_needed_hint, Toast.LENGTH_LONG).show();
+                        }
+                    }
+                }
+        );
 
         // Support selecting 1 OR multiple photos from Gallery without overwriting existing attachments
         galleryLauncher = registerForActivityResult(new ActivityResultContracts.GetMultipleContents(), uris -> {
@@ -132,6 +155,7 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
         recyclerTasks = findViewById(R.id.recyclerTasks);
         ChipGroup chipGroup = findViewById(R.id.chipGroupFilter);
         ExtendedFloatingActionButton fabAdd = findViewById(R.id.fabAdd);
+        ImageButton btnTestAlert = findViewById(R.id.btnTestAlert);
 
         applySystemBarInsets(headerLayout, recyclerTasks, fabAdd);
 
@@ -152,7 +176,65 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
 
         fabAdd.setOnClickListener(v -> showTaskDialog(null));
 
+        btnTestAlert.setOnClickListener(v -> {
+            if (!hasAllAlertPermissions()) {
+                sendTestAlertAfterPermission = true;
+                requestMissingAlertPermissions();
+            } else {
+                ReminderScheduler.showTestNotification(this);
+                Toast.makeText(this, R.string.test_alert_sent, Toast.LENGTH_SHORT).show();
+            }
+        });
+
         refreshList();
+
+        // Request Notifications & Calendar permissions proactively so auto-calendar + sound work immediately
+        if (!hasAllAlertPermissions()) {
+            requestMissingAlertPermissions();
+        } else {
+            syncUnsyncedPendingTasksToCalendar();
+            ReminderScheduler.rescheduleAll(this);
+        }
+    }
+
+    private boolean hasAllAlertPermissions() {
+        return ReminderScheduler.hasNotificationPermission(this)
+                && CalendarSyncHelper.hasCalendarPermission(this);
+    }
+
+    private void requestMissingAlertPermissions() {
+        List<String> needed = new ArrayList<>();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && !ReminderScheduler.hasNotificationPermission(this)) {
+            needed.add(Manifest.permission.POST_NOTIFICATIONS);
+        }
+        if (!CalendarSyncHelper.hasCalendarPermission(this)) {
+            needed.add(Manifest.permission.READ_CALENDAR);
+            needed.add(Manifest.permission.WRITE_CALENDAR);
+        }
+        if (!needed.isEmpty()) {
+            permissionsLauncher.launch(needed.toArray(new String[0]));
+        }
+    }
+
+    private void syncUnsyncedPendingTasksToCalendar() {
+        if (!CalendarSyncHelper.hasCalendarPermission(this)) {
+            return;
+        }
+        boolean changed = false;
+        for (TaskItem task : allTasks) {
+            if (!task.completed && task.reminderEnabled && !task.isInCalendar()) {
+                long eventId = CalendarSyncHelper.upsertTaskEvent(this, task);
+                if (eventId > 0L) {
+                    task.calendarEventId = eventId;
+                    changed = true;
+                }
+            }
+        }
+        if (changed) {
+            storage.saveTasks(allTasks);
+            refreshList();
+        }
     }
 
     private void applySystemBarInsets(View headerLayout, RecyclerView list, View fab) {
@@ -207,8 +289,6 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
             return;
         }
         String removed = pendingAttachments.remove(index);
-        // Only delete immediately if created during this editing session; existing task photos
-        // are deleted on Save so Cancel preserves the original task untouched.
         if (sessionCreatedFiles.remove(removed)) {
             PhotoUtils.deletePhotoFile(removed);
         }
@@ -407,7 +487,6 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
                         Toast.makeText(this, R.string.error_photo_save, Toast.LENGTH_SHORT).show();
                         return;
                     }
-                    // Append S Pen note alongside any existing photos (never replaces them!)
                     appendPendingAttachment(savedPath, true);
                     dialog.dismiss();
                 })
@@ -432,7 +511,6 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
         TextInputLayout tilTaskTitle = dialogView.findViewById(R.id.tilTaskTitle);
         TextInputEditText etTaskTitle = dialogView.findViewById(R.id.etTaskTitle);
 
-        // Enable native Android Stylus Handwriting-to-Text for S Pen on Android 14+ (S25 Ultra)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             etTaskTitle.setAutoHandwritingEnabled(true);
         }
@@ -442,6 +520,8 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
         MaterialButton btnQuickWeek = dialogView.findViewById(R.id.btnQuickWeek);
         MaterialButton btnPickDate = dialogView.findViewById(R.id.btnPickDate);
         TextView tvDateError = dialogView.findViewById(R.id.tvDateError);
+        SwitchMaterial switchReminderCalendar = dialogView.findViewById(R.id.switchReminderCalendar);
+        MaterialButton btnPickTime = dialogView.findViewById(R.id.btnPickTime);
         MaterialButton btnPickGallery = dialogView.findViewById(R.id.btnPickGallery);
         MaterialButton btnTakePhoto = dialogView.findViewById(R.id.btnTakePhoto);
         MaterialButton btnWriteSPen = dialogView.findViewById(R.id.btnWriteSPen);
@@ -451,6 +531,8 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
         activeAttachmentsStrip = dialogView.findViewById(R.id.attachmentsStrip);
 
         final Long[] selectedDueMillis = new Long[]{isEditing ? taskToEdit.dueDateMillis : null};
+        final int[] selectedHour = new int[]{isEditing ? taskToEdit.reminderHour : 9};
+        final int[] selectedMinute = new int[]{isEditing ? taskToEdit.reminderMinute : 0};
         final boolean[] savedSuccessfully = new boolean[]{false};
 
         if (isEditing) {
@@ -458,6 +540,9 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
             if (etTaskTitle.getText() != null) {
                 etTaskTitle.setSelection(etTaskTitle.getText().length());
             }
+            switchReminderCalendar.setChecked(taskToEdit.reminderEnabled);
+        } else {
+            switchReminderCalendar.setChecked(true);
         }
 
         Runnable updateDateButton = () -> {
@@ -468,8 +553,35 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
                 btnPickDate.setText(R.string.choose_date);
             }
         };
+
+        Runnable updateTimeButton = () -> {
+            String timeStr = String.format(Locale.getDefault(), "%02d:%02d", selectedHour[0], selectedMinute[0]);
+            btnPickTime.setText(getString(R.string.pick_time_prefix) + timeStr);
+            btnPickTime.setVisibility(switchReminderCalendar.isChecked() ? View.VISIBLE : View.GONE);
+        };
+
         updateDateButton.run();
+        updateTimeButton.run();
         refreshActiveAttachmentsStrip();
+
+        switchReminderCalendar.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            updateTimeButton.run();
+            if (isChecked && !hasAllAlertPermissions()) {
+                requestMissingAlertPermissions();
+            }
+        });
+
+        btnPickTime.setOnClickListener(v -> new TimePickerDialog(
+                this,
+                (view, hourOfDay, minute) -> {
+                    selectedHour[0] = hourOfDay;
+                    selectedMinute[0] = minute;
+                    updateTimeButton.run();
+                },
+                selectedHour[0],
+                selectedMinute[0],
+                true
+        ).show());
 
         btnQuickToday.setOnClickListener(v -> {
             selectedDueMillis[0] = startOfDayOffset(0);
@@ -520,7 +632,6 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
 
         dialog.setOnDismissListener(d -> {
             if (!savedSuccessfully[0]) {
-                // Clean up only files newly created during this cancelled dialog; keep original task photos intact
                 for (String created : sessionCreatedFiles) {
                     PhotoUtils.deletePhotoFile(created);
                 }
@@ -563,8 +674,10 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
                     return;
                 }
 
+                boolean reminderOn = switchReminderCalendar.isChecked();
+                TaskItem targetTask;
+
                 if (isEditing) {
-                    // Delete original files that the user removed during editing
                     Set<String> kept = new HashSet<>(pendingAttachments);
                     for (String oldPath : originalPhotos) {
                         if (!kept.contains(oldPath)) {
@@ -573,24 +686,53 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
                     }
                     taskToEdit.title = title;
                     taskToEdit.dueDateMillis = selectedDueMillis[0];
+                    taskToEdit.reminderHour = selectedHour[0];
+                    taskToEdit.reminderMinute = selectedMinute[0];
+                    taskToEdit.reminderEnabled = reminderOn;
                     taskToEdit.photoPaths.clear();
                     taskToEdit.photoPaths.addAll(pendingAttachments);
+                    targetTask = taskToEdit;
                 } else {
-                    TaskItem newTask = new TaskItem(
+                    targetTask = new TaskItem(
                             UUID.randomUUID().toString(),
                             title,
                             selectedDueMillis[0],
                             System.currentTimeMillis(),
                             false,
-                            new ArrayList<>(pendingAttachments)
+                            new ArrayList<>(pendingAttachments),
+                            selectedHour[0],
+                            selectedMinute[0],
+                            reminderOn,
+                            -1L
                     );
-                    allTasks.add(newTask);
+                    allTasks.add(targetTask);
                 }
+
+                // Sync directly to Android Calendar + schedule audible APK alarms
+                long eventId = CalendarSyncHelper.upsertTaskEvent(this, targetTask);
+                targetTask.calendarEventId = eventId;
+                ReminderScheduler.scheduleForTask(this, targetTask);
 
                 savedSuccessfully[0] = true;
                 storage.saveTasks(allTasks);
                 refreshList();
-                Toast.makeText(this, isEditing ? R.string.task_updated : R.string.task_saved, Toast.LENGTH_SHORT).show();
+
+                if (reminderOn && eventId > 0L) {
+                    Toast.makeText(
+                            this,
+                            isEditing ? R.string.updated_with_calendar : R.string.saved_with_calendar,
+                            Toast.LENGTH_SHORT
+                    ).show();
+                } else {
+                    Toast.makeText(
+                            this,
+                            isEditing ? R.string.task_updated : R.string.task_saved,
+                            Toast.LENGTH_SHORT
+                    ).show();
+                }
+                if (reminderOn && !hasAllAlertPermissions()) {
+                    requestMissingAlertPermissions();
+                }
                 dialog.dismiss();
             });
         });
@@ -601,6 +743,14 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
     @Override
     public void onToggleCompleted(TaskItem task, boolean completed) {
         task.completed = completed;
+        if (completed) {
+            ReminderScheduler.cancelForTask(this, task);
+        } else {
+            ReminderScheduler.scheduleForTask(this, task);
+        }
+        if (task.reminderEnabled) {
+            task.calendarEventId = CalendarSyncHelper.upsertTaskEvent(this, task);
+        }
         storage.saveTasks(allTasks);
         refreshList();
     }
@@ -617,6 +767,8 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
                 .setMessage(getString(R.string.delete_confirm_msg) + "\n\n\"" + task.title + "\"")
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.delete, (dialog, which) -> {
+                    ReminderScheduler.cancelForTask(this, task);
+                    CalendarSyncHelper.deleteTaskEvent(this, task.calendarEventId);
                     for (String photoPath : task.photoPaths) {
                         PhotoUtils.deletePhotoFile(photoPath);
                     }

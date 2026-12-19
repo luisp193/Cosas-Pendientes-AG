@@ -57,4 +57,13 @@
     <string name="label_attachments">Fotos y notas con S Pen (puedes añadir varias)</string>
     <string name="prev_photo">Anterior</string>
     <string name="next_photo">Siguiente</string>
+    <string name="notif_channel_name">Avisos de tareas pendientes</string>
+    <string name="notif_channel_desc">Notificaciones con sonido cuando falte 1 día o venza una tarea.</string>
+    <string name="switch_reminder_calendar">Avisar 1 día antes con sonido y apuntar en Calendario</string>
+    <string name="pick_time_prefix">Hora del aviso: </string>
+    <string name="test_alert_desc">Probar aviso con sonido</string>
+    <string name="test_alert_sent">Aviso de prueba enviado con sonido</string>
+    <string name="saved_with_calendar">Guardada y apuntada en Calendario con aviso</string>
+    <string name="updated_with_calendar">Actualizada en la app y en el Calendario</string>
+    <string name="permissions_needed_hint">Permite Notificaciones y Calendario para recibir avisos con sonido</string>
 </resources>

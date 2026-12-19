@@ -110,6 +110,32 @@
             android:textSize="12sp"
             android:visibility="gone" />
 
+        <!-- Audible reminder & Calendar sync controls -->
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/switchReminderCalendar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:checked="true"
+            android:text="@string/switch_reminder_calendar"
+            android:textColor="@color/text_primary"
+            android:textSize="13sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnPickTime"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="start|center_vertical"
+            android:padding="10dp"
+            android:text="Hora del aviso: 09:00"
+            android:textAllCaps="false"
+            android:textColor="@color/text_primary"
+            app:icon="@drawable/ic_alarm"
+            app:iconPadding="12dp"
+            app:iconTint="@color/primary" />
+
         <!-- Multiple photos & S Pen notes section -->
         <TextView
             android:layout_width="wrap_content"

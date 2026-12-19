@@ -76,6 +76,7 @@ public class TaskAdapter extends RecyclerView.Adapter<TaskAdapter.TaskViewHolder
         private final TextView tvDeadlineBadge;
         private final TextView tvStatusHint;
         private final TextView tvCreatedDate;
+        private final TextView tvReminderInfo;
         private final View scrollTaskPhotos;
         private final LinearLayout layoutTaskPhotos;
         private final ImageButton btnEdit;
@@ -89,6 +90,7 @@ public class TaskAdapter extends RecyclerView.Adapter<TaskAdapter.TaskViewHolder
             tvDeadlineBadge = itemView.findViewById(R.id.tvDeadlineBadge);
             tvStatusHint = itemView.findViewById(R.id.tvStatusHint);
             tvCreatedDate = itemView.findViewById(R.id.tvCreatedDate);
+            tvReminderInfo = itemView.findViewById(R.id.tvReminderInfo);
             scrollTaskPhotos = itemView.findViewById(R.id.scrollTaskPhotos);
             layoutTaskPhotos = itemView.findViewById(R.id.layoutTaskPhotos);
             btnEdit = itemView.findViewById(R.id.btnEdit);
@@ -110,6 +112,18 @@ public class TaskAdapter extends RecyclerView.Adapter<TaskAdapter.TaskViewHolder
 
             tvDeadlineBadge.setText("Plazo: " + deadlineFormat.format(new Date(task.dueDateMillis)));
             tvCreatedDate.setText("Guardada el " + createdFormat.format(new Date(task.createdAtMillis)));
+
+            if (!task.completed && task.reminderEnabled) {
+                String timeStr = String.format(Locale.getDefault(), "%02d:%02d", task.reminderHour, task.reminderMinute);
+                String info = "🔔 Aviso 1 día antes y el plazo (" + timeStr + ")";
+                if (task.isInCalendar()) {
+                    info += " · 📅 En calendario";
+                }
+                tvReminderInfo.setText(info);
+                tvReminderInfo.setVisibility(View.VISIBLE);
+            } else {
+                tvReminderInfo.setVisibility(View.GONE);
+            }
 
             bindThumbnails(task);
             applyStatusStyle(task);

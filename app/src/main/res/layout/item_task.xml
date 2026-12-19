@@ -76,6 +76,15 @@
                 android:textColor="@color/text_secondary"
                 android:textSize="11sp" />
 
+            <TextView
+                android:id="@+id/tvReminderInfo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:textColor="@color/primary_dark"
+                android:textSize="11sp"
+                android:visibility="gone" />
+
             <HorizontalScrollView
                 android:id="@+id/scrollTaskPhotos"
                 android:layout_width="match_parent"
