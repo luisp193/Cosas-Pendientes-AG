@@ -2,11 +2,13 @@ package com.luisp193.cosaspendientes;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.drawable.GradientDrawable;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -32,6 +34,7 @@ public class TaskAdapter extends RecyclerView.Adapter<TaskAdapter.TaskViewHolder
     public interface OnTaskActionListener {
         void onToggleCompleted(TaskItem task, boolean completed);
         void onEditRequested(TaskItem task);
+        void onPostponeOneDay(TaskItem task);
         void onDeleteRequested(TaskItem task);
         void onPhotoClicked(TaskItem task, int photoIndex);
     }
@@ -70,30 +73,38 @@ public class TaskAdapter extends RecyclerView.Adapter<TaskAdapter.TaskViewHolder
     }
 
     class TaskViewHolder extends RecyclerView.ViewHolder {
+        private final View cardRoot;
+        private final View viewStatusBar;
         private final CheckBox cbDone;
         private final View taskContentArea;
         private final TextView tvTitle;
         private final TextView tvDeadlineBadge;
         private final TextView tvStatusHint;
+        private final TextView tvPhotoCountBadge;
         private final TextView tvCreatedDate;
         private final TextView tvReminderInfo;
         private final View scrollTaskPhotos;
         private final LinearLayout layoutTaskPhotos;
         private final ImageButton btnEdit;
+        private final Button btnPostponeDay;
         private final ImageButton btnDelete;
 
         TaskViewHolder(@NonNull View itemView) {
             super(itemView);
+            cardRoot = itemView.findViewById(R.id.cardRoot);
+            viewStatusBar = itemView.findViewById(R.id.viewStatusBar);
             cbDone = itemView.findViewById(R.id.cbDone);
             taskContentArea = itemView.findViewById(R.id.taskContentArea);
             tvTitle = itemView.findViewById(R.id.tvTitle);
             tvDeadlineBadge = itemView.findViewById(R.id.tvDeadlineBadge);
             tvStatusHint = itemView.findViewById(R.id.tvStatusHint);
+            tvPhotoCountBadge = itemView.findViewById(R.id.tvPhotoCountBadge);
             tvCreatedDate = itemView.findViewById(R.id.tvCreatedDate);
             tvReminderInfo = itemView.findViewById(R.id.tvReminderInfo);
             scrollTaskPhotos = itemView.findViewById(R.id.scrollTaskPhotos);
             layoutTaskPhotos = itemView.findViewById(R.id.layoutTaskPhotos);
             btnEdit = itemView.findViewById(R.id.btnEdit);
+            btnPostponeDay = itemView.findViewById(R.id.btnPostponeDay);
             btnDelete = itemView.findViewById(R.id.btnDelete);
         }
 
@@ -102,12 +113,21 @@ public class TaskAdapter extends RecyclerView.Adapter<TaskAdapter.TaskViewHolder
             cbDone.setChecked(task.completed);
             tvTitle.setText(task.title);
 
+            int padLeft = cardRoot.getPaddingLeft();
+            int padTop = cardRoot.getPaddingTop();
+            int padRight = cardRoot.getPaddingRight();
+            int padBottom = cardRoot.getPaddingBottom();
+            cardRoot.setBackgroundResource(task.completed ? R.drawable.bg_card_3d_done : R.drawable.bg_card_3d);
+            cardRoot.setPadding(padLeft, padTop, padRight, padBottom);
+
             if (task.completed) {
                 tvTitle.setPaintFlags(tvTitle.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
-                tvTitle.setAlpha(0.55f);
+                tvTitle.setAlpha(0.52f);
+                btnPostponeDay.setVisibility(View.GONE);
             } else {
                 tvTitle.setPaintFlags(tvTitle.getPaintFlags() & (~Paint.STRIKE_THRU_TEXT_FLAG));
                 tvTitle.setAlpha(1.0f);
+                btnPostponeDay.setVisibility(View.VISIBLE);
             }
 
             tvDeadlineBadge.setText("Plazo: " + deadlineFormat.format(new Date(task.dueDateMillis)));
@@ -130,6 +150,7 @@ public class TaskAdapter extends RecyclerView.Adapter<TaskAdapter.TaskViewHolder
 
             taskContentArea.setOnClickListener(v -> listener.onEditRequested(task));
             btnEdit.setOnClickListener(v -> listener.onEditRequested(task));
+            btnPostponeDay.setOnClickListener(v -> listener.onPostponeOneDay(task));
             cbDone.setOnCheckedChangeListener((buttonView, isChecked) -> listener.onToggleCompleted(task, isChecked));
             btnDelete.setOnClickListener(v -> listener.onDeleteRequested(task));
         }
@@ -138,6 +159,7 @@ public class TaskAdapter extends RecyclerView.Adapter<TaskAdapter.TaskViewHolder
             layoutTaskPhotos.removeAllViews();
             if (!task.hasPhotos()) {
                 scrollTaskPhotos.setVisibility(View.GONE);
+                tvPhotoCountBadge.setVisibility(View.GONE);
                 return;
             }
 
@@ -146,7 +168,7 @@ public class TaskAdapter extends RecyclerView.Adapter<TaskAdapter.TaskViewHolder
             int thumbH = (int) dpToPx(74);
             int marginEnd = (int) dpToPx(8);
             int radius = (int) dpToPx(10);
-            int strokeColor = ContextCompat.getColor(ctx, R.color.divider);
+            int strokeColor = ContextCompat.getColor(ctx, R.color.card_stroke);
 
             int visibleCount = 0;
             for (int i = 0; i < task.photoPaths.size(); i++) {
@@ -161,7 +183,7 @@ public class TaskAdapter extends RecyclerView.Adapter<TaskAdapter.TaskViewHolder
                 lp.setMarginEnd(marginEnd);
                 card.setLayoutParams(lp);
                 card.setRadius(radius);
-                card.setCardElevation(0f);
+                card.setCardElevation(dpToPx(1));
                 card.setStrokeColor(strokeColor);
                 card.setStrokeWidth((int) Math.max(1f, dpToPx(1)));
 
@@ -181,48 +203,75 @@ public class TaskAdapter extends RecyclerView.Adapter<TaskAdapter.TaskViewHolder
                 visibleCount++;
             }
 
-            scrollTaskPhotos.setVisibility(visibleCount > 0 ? View.VISIBLE : View.GONE);
+            if (visibleCount > 0) {
+                scrollTaskPhotos.setVisibility(View.VISIBLE);
+                tvPhotoCountBadge.setText("📎 " + visibleCount);
+                tvPhotoCountBadge.setVisibility(View.VISIBLE);
+            } else {
+                scrollTaskPhotos.setVisibility(View.GONE);
+                tvPhotoCountBadge.setVisibility(View.GONE);
+            }
         }
 
         private void applyStatusStyle(TaskItem task) {
+            Context ctx = itemView.getContext();
             int bgColorRes;
             int fgColorRes;
+            int barColorRes;
             String statusText;
 
             if (task.completed) {
                 bgColorRes = R.color.status_ok_bg;
                 fgColorRes = R.color.status_ok;
+                barColorRes = R.color.status_ok_bar;
                 statusText = "Completada";
             } else {
                 long daysDiff = daysFromToday(task.dueDateMillis);
                 if (daysDiff < 0) {
                     bgColorRes = R.color.status_overdue_bg;
                     fgColorRes = R.color.status_overdue;
+                    barColorRes = R.color.status_overdue_bar;
                     long overdue = Math.abs(daysDiff);
                     statusText = overdue == 1 ? "Vencida ayer" : "Vencida hace " + overdue + " días";
                 } else if (daysDiff == 0) {
-                    bgColorRes = R.color.status_soon_bg;
-                    fgColorRes = R.color.status_soon;
+                    bgColorRes = R.color.status_today_bg;
+                    fgColorRes = R.color.status_today;
+                    barColorRes = R.color.status_today_bar;
                     statusText = "Vence hoy";
                 } else if (daysDiff == 1) {
                     bgColorRes = R.color.status_soon_bg;
                     fgColorRes = R.color.status_soon;
+                    barColorRes = R.color.status_soon_bar;
                     statusText = "Vence mañana";
                 } else {
                     bgColorRes = R.color.primary_container;
                     fgColorRes = R.color.primary_dark;
+                    barColorRes = R.color.primary;
                     statusText = "En " + daysDiff + " días";
                 }
             }
 
-            GradientDrawable bg = new GradientDrawable();
-            bg.setCornerRadius(dpToPx(12));
-            bg.setColor(ContextCompat.getColor(itemView.getContext(), bgColorRes));
-            tvDeadlineBadge.setBackground(bg);
-            tvDeadlineBadge.setTextColor(ContextCompat.getColor(itemView.getContext(), fgColorRes));
+            int bgColor = ContextCompat.getColor(ctx, bgColorRes);
+            int fgColor = ContextCompat.getColor(ctx, fgColorRes);
+            int barColor = ContextCompat.getColor(ctx, barColorRes);
+
+            // Floating 4dp semantic side bar
+            GradientDrawable barBg = new GradientDrawable();
+            barBg.setCornerRadius(dpToPx(4));
+            barBg.setColor(barColor);
+            viewStatusBar.setBackground(barBg);
+
+            // Crisp micro-bevel deadline pill
+            GradientDrawable badgeBg = new GradientDrawable();
+            badgeBg.setCornerRadius(dpToPx(12));
+            badgeBg.setColor(bgColor);
+            int subtleBorder = Color.argb(46, Color.red(fgColor), Color.green(fgColor), Color.blue(fgColor));
+            badgeBg.setStroke((int) Math.max(1f, dpToPx(1)), subtleBorder);
+            tvDeadlineBadge.setBackground(badgeBg);
+            tvDeadlineBadge.setTextColor(fgColor);
 
             tvStatusHint.setText(statusText);
-            tvStatusHint.setTextColor(ContextCompat.getColor(itemView.getContext(), fgColorRes));
+            tvStatusHint.setTextColor(fgColor);
         }
 
         private float dpToPx(int dp) {

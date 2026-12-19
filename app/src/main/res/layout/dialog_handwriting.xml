@@ -14,63 +14,115 @@
         android:id="@+id/tvToolDesc"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:fontFamily="sans-serif-medium"
         android:text="@string/tool_desc_pen"
         android:textColor="@color/primary_dark"
         android:textSize="12sp"
         android:textStyle="italic" />
 
-    <!-- Tool selector: Boli, Lápiz, Pluma, Pincel -->
-    <HorizontalScrollView
+    <!-- 3D Tool selector: Boli, Lápiz, Pluma, Pincel -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:scrollbars="none">
+        android:layout_marginTop="8dp"
+        android:background="@drawable/bg_3d_tray"
+        android:orientation="horizontal"
+        android:padding="4dp">
 
-        <com.google.android.material.chip.ChipGroup
-            android:id="@+id/chipGroupTools"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            app:selectionRequired="true"
-            app:singleLine="true"
-            app:singleSelection="true">
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnToolPen"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/btn_3d_surface"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:maxLines="1"
+            android:minHeight="40dp"
+            android:paddingStart="4dp"
+            android:paddingTop="0dp"
+            android:paddingEnd="4dp"
+            android:paddingBottom="3dp"
+            android:stateListAnimator="@null"
+            android:text="@string/tool_pen"
+            android:textAllCaps="false"
+            android:textColor="@color/text_3d_toggle_selector"
+            android:textSize="12sp" />
 
-            <com.google.android.material.chip.Chip
-                android:id="@+id/chipToolPen"
-                style="@style/Widget.MaterialComponents.Chip.Choice"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:checked="true"
-                android:text="@string/tool_pen" />
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnToolPencil"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/btn_3d_surface"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:maxLines="1"
+            android:minHeight="40dp"
+            android:paddingStart="4dp"
+            android:paddingTop="0dp"
+            android:paddingEnd="4dp"
+            android:paddingBottom="3dp"
+            android:stateListAnimator="@null"
+            android:text="@string/tool_pencil"
+            android:textAllCaps="false"
+            android:textColor="@color/text_3d_toggle_selector"
+            android:textSize="12sp" />
 
-            <com.google.android.material.chip.Chip
-                android:id="@+id/chipToolPencil"
-                style="@style/Widget.MaterialComponents.Chip.Choice"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/tool_pencil" />
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnToolFountain"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/btn_3d_surface"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:maxLines="1"
+            android:minHeight="40dp"
+            android:paddingStart="4dp"
+            android:paddingTop="0dp"
+            android:paddingEnd="4dp"
+            android:paddingBottom="3dp"
+            android:stateListAnimator="@null"
+            android:text="@string/tool_fountain"
+            android:textAllCaps="false"
+            android:textColor="@color/text_3d_toggle_selector"
+            android:textSize="12sp" />
 
-            <com.google.android.material.chip.Chip
-                android:id="@+id/chipToolFountain"
-                style="@style/Widget.MaterialComponents.Chip.Choice"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/tool_fountain" />
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnToolBrush"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:background="@drawable/btn_3d_surface"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:maxLines="1"
+            android:minHeight="40dp"
+            android:paddingStart="4dp"
+            android:paddingTop="0dp"
+            android:paddingEnd="4dp"
+            android:paddingBottom="3dp"
+            android:stateListAnimator="@null"
+            android:text="@string/tool_brush"
+            android:textAllCaps="false"
+            android:textColor="@color/text_3d_toggle_selector"
+            android:textSize="12sp" />
+    </LinearLayout>
 
-            <com.google.android.material.chip.Chip
-                android:id="@+id/chipToolBrush"
-                style="@style/Widget.MaterialComponents.Chip.Choice"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/tool_brush" />
-        </com.google.android.material.chip.ChipGroup>
-    </HorizontalScrollView>
-
-    <!-- Basic colors row -->
+    <!-- Tactile elevated color palette row -->
     <LinearLayout
         android:id="@+id/colorPaletteRow"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="10dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -78,69 +130,75 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginEnd="8dp"
+            android:fontFamily="sans-serif-medium"
             android:text="@string/spen_color_label"
             android:textColor="@color/text_primary"
-            android:textSize="13sp"
-            android:textStyle="bold" />
+            android:textSize="13sp" />
 
         <View
             android:id="@+id/colorBlack"
-            android:layout_width="30dp"
-            android:layout_height="30dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:layout_marginEnd="8dp"
             android:clickable="true"
-            android:focusable="true"
-            android:contentDescription="Negro" />
+            android:contentDescription="Negro"
+            android:elevation="3dp"
+            android:focusable="true" />
 
         <View
             android:id="@+id/colorBlue"
-            android:layout_width="30dp"
-            android:layout_height="30dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:layout_marginEnd="8dp"
             android:clickable="true"
-            android:focusable="true"
-            android:contentDescription="Azul" />
+            android:contentDescription="Azul"
+            android:elevation="3dp"
+            android:focusable="true" />
 
         <View
             android:id="@+id/colorRed"
-            android:layout_width="30dp"
-            android:layout_height="30dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:layout_marginEnd="8dp"
             android:clickable="true"
-            android:focusable="true"
-            android:contentDescription="Rojo" />
+            android:contentDescription="Rojo"
+            android:elevation="3dp"
+            android:focusable="true" />
 
         <View
             android:id="@+id/colorGreen"
-            android:layout_width="30dp"
-            android:layout_height="30dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:layout_marginEnd="8dp"
             android:clickable="true"
-            android:focusable="true"
-            android:contentDescription="Verde" />
+            android:contentDescription="Verde"
+            android:elevation="3dp"
+            android:focusable="true" />
 
         <View
             android:id="@+id/colorOrange"
-            android:layout_width="30dp"
-            android:layout_height="30dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:layout_marginEnd="8dp"
             android:clickable="true"
-            android:focusable="true"
-            android:contentDescription="Naranja" />
+            android:contentDescription="Naranja"
+            android:elevation="3dp"
+            android:focusable="true" />
 
         <View
             android:id="@+id/colorPurple"
-            android:layout_width="30dp"
-            android:layout_height="30dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:clickable="true"
-            android:focusable="true"
-            android:contentDescription="Morado" />
+            android:contentDescription="Morado"
+            android:elevation="3dp"
+            android:focusable="true" />
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="8dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -153,39 +211,70 @@
             android:textColor="@color/text_primary"
             android:textSize="13sp" />
 
-        <com.google.android.material.button.MaterialButton
+        <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnUndoStroke"
-            style="@style/Widget.MaterialComponents.Button.TextButton"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="38dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/btn_3d_surface"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
             android:minWidth="0dp"
+            android:minHeight="38dp"
+            android:paddingStart="12dp"
+            android:paddingTop="0dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="3dp"
+            android:stateListAnimator="@null"
             android:text="@string/spen_undo"
-            android:textAllCaps="false" />
+            android:textAllCaps="false"
+            android:textColor="@color/text_primary"
+            android:textSize="12.5sp" />
 
-        <com.google.android.material.button.MaterialButton
+        <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnClearCanvas"
-            style="@style/Widget.MaterialComponents.Button.TextButton"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="38dp"
+            android:background="@drawable/btn_3d_danger"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
             android:minWidth="0dp"
+            android:minHeight="38dp"
+            android:paddingStart="12dp"
+            android:paddingTop="0dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="3dp"
+            android:stateListAnimator="@null"
             android:text="@string/spen_clear"
             android:textAllCaps="false"
-            android:textColor="@color/status_overdue" />
+            android:textColor="@color/status_overdue"
+            android:textSize="12.5sp" />
     </LinearLayout>
 
-    <com.google.android.material.card.MaterialCardView
+    <!-- 3D Framed Handwriting Canvas -->
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="330dp"
-        android:layout_marginTop="6dp"
-        app:cardCornerRadius="12dp"
-        app:cardElevation="0dp"
-        app:strokeColor="@color/primary"
-        app:strokeWidth="1.5dp">
+        android:layout_height="334dp"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/bg_card_3d"
+        android:paddingStart="4dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="4dp"
+        android:paddingBottom="7dp">
 
-        <com.luisp193.cosaspendientes.HandwritingView
-            android:id="@+id/handwritingView"
+        <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
-    </com.google.android.material.card.MaterialCardView>
+            android:layout_height="match_parent"
+            app:cardCornerRadius="12dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/primary_light"
+            app:strokeWidth="1dp">
+
+            <com.luisp193.cosaspendientes.HandwritingView
+                android:id="@+id/handwritingView"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+        </com.google.android.material.card.MaterialCardView>
+    </FrameLayout>
 
 </LinearLayout>

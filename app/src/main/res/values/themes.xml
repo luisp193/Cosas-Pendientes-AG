@@ -4,9 +4,18 @@
         <item name="colorPrimary">@color/primary</item>
         <item name="colorPrimaryVariant">@color/primary_dark</item>
         <item name="colorOnPrimary">@color/on_primary</item>
-        <item name="colorSecondary">@color/primary</item>
+        <item name="colorSecondary">@color/btn3d_accent_top</item>
         <item name="colorOnSecondary">@color/on_primary</item>
         <item name="android:windowBackground">@color/surface_bg</item>
-        <item name="android:statusBarColor">@color/primary_dark</item>
+        <item name="android:statusBarColor">@color/header_start</item>
+        <item name="android:fontFamily">sans-serif</item>
+    </style>
+
+    <style name="SectionOverline" parent="TextAppearance.MaterialComponents.Overline">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:letterSpacing">0.06</item>
+        <item name="android:textColor">@color/text_secondary</item>
     </style>
 </resources>

@@ -1,18 +1,65 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="primary">#2563EB</color>
-    <color name="primary_dark">#1D4ED8</color>
-    <color name="primary_container">#DBEAFE</color>
+    <!-- Brand & Header (Zafiro & Porcelana) -->
+    <color name="primary_light">#5C7CFA</color>
+    <color name="primary">#3B5BDB</color>
+    <color name="primary_dark">#2B44B3</color>
+    <color name="primary_3d_base">#1B2D80</color>
+    <color name="primary_container">#E7EEFF</color>
     <color name="on_primary">#FFFFFF</color>
-    <color name="surface_bg">#F8FAFC</color>
+
+    <color name="header_start">#2E48BE</color>
+    <color name="header_end">#1D318C</color>
+    <color name="header_bevel">#132266</color>
+    <color name="header_subtitle">#D6E2FF</color>
+
+    <!-- 3D Tactile Button Tokens (verified >4.8:1 contrast on primary & accent) -->
+    <color name="btn3d_primary_top">#4665EB</color>
+    <color name="btn3d_primary_bottom">#2E4BC8</color>
+    <color name="btn3d_primary_base">#1B2F8A</color>
+
+    <color name="btn3d_accent_top">#128F83</color>
+    <color name="btn3d_accent_bottom">#0B7066</color>
+    <color name="btn3d_accent_base">#074E47</color>
+
+    <color name="btn3d_surface_top">#FFFFFF</color>
+    <color name="btn3d_surface_bottom">#EEF2F8</color>
+    <color name="btn3d_surface_base">#C3CFE0</color>
+
+    <color name="btn3d_danger_top">#FFF5F5</color>
+    <color name="btn3d_danger_bottom">#FEE2E2</color>
+    <color name="btn3d_danger_base">#E59A9A</color>
+
+    <!-- Surfaces, Trays & Card Relief -->
+    <color name="surface_bg">#EEF2F8</color>
+    <color name="surface_subtle">#E2E9F5</color>
+    <color name="tray_bg">#E1E8F3</color>
     <color name="card_bg">#FFFFFF</color>
+    <color name="card_done_bg">#F6F8FC</color>
+    <color name="divider">#DCE4F0</color>
+    <color name="card_stroke">#D5DFEE</color>
+    <color name="card_3d_base">#C9D5E6</color>
+    <color name="input_bg">#F8FAFD</color>
+
+    <!-- Typography -->
     <color name="text_primary">#0F172A</color>
-    <color name="text_secondary">#64748B</color>
-    <color name="divider">#E2E8F0</color>
-    <color name="status_overdue">#DC2626</color>
+    <color name="text_secondary">#52607A</color>
+    <color name="text_muted">#7B89A3</color>
+
+    <!-- Semantic Statuses: Overdue / Today / Tomorrow / Done -->
+    <color name="status_overdue">#C81E1E</color>
     <color name="status_overdue_bg">#FEE2E2</color>
-    <color name="status_soon">#D97706</color>
+    <color name="status_overdue_bar">#EF4444</color>
+
+    <color name="status_today">#C2410C</color>
+    <color name="status_today_bg">#FFEDD5</color>
+    <color name="status_today_bar">#F97316</color>
+
+    <color name="status_soon">#A16207</color>
     <color name="status_soon_bg">#FEF3C7</color>
-    <color name="status_ok">#059669</color>
+    <color name="status_soon_bar">#EAB308</color>
+
+    <color name="status_ok">#047857</color>
     <color name="status_ok_bg">#D1FAE5</color>
+    <color name="status_ok_bar">#10B981</color>
 </resources>

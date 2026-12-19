@@ -10,14 +10,19 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -34,11 +39,8 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
-import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton;
 import com.google.android.material.switchmaterial.SwitchMaterial;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
@@ -63,9 +65,18 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
     private TaskAdapter adapter;
     private final List<TaskItem> allTasks = new ArrayList<>();
     private FilterMode currentFilter = FilterMode.ALL;
+    private String searchQuery = "";
 
     private TextView tvSummary;
+    private View layoutProgress;
+    private ProgressBar progressTasks;
+    private TextView tvProgressPercent;
+    private Button btnFilterAll;
+    private Button btnFilterPending;
+    private Button btnFilterDone;
     private View emptyState;
+    private TextView tvEmptyTitle;
+    private TextView tvEmptyDesc;
     private RecyclerView recyclerTasks;
 
     private final SimpleDateFormat displayDateFormat = new SimpleDateFormat("dd/MM/yyyy", new Locale("es", "ES"));
@@ -151,28 +162,60 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
 
         View headerLayout = findViewById(R.id.headerLayout);
         tvSummary = findViewById(R.id.tvSummary);
+        layoutProgress = findViewById(R.id.layoutProgress);
+        progressTasks = findViewById(R.id.progressTasks);
+        tvProgressPercent = findViewById(R.id.tvProgressPercent);
+        btnFilterAll = findViewById(R.id.btnFilterAll);
+        btnFilterPending = findViewById(R.id.btnFilterPending);
+        btnFilterDone = findViewById(R.id.btnFilterDone);
+        EditText etSearch = findViewById(R.id.etSearch);
+        ImageButton btnClearSearch = findViewById(R.id.btnClearSearch);
         emptyState = findViewById(R.id.emptyState);
+        tvEmptyTitle = findViewById(R.id.tvEmptyTitle);
+        tvEmptyDesc = findViewById(R.id.tvEmptyDesc);
         recyclerTasks = findViewById(R.id.recyclerTasks);
-        ChipGroup chipGroup = findViewById(R.id.chipGroupFilter);
-        ExtendedFloatingActionButton fabAdd = findViewById(R.id.fabAdd);
+        View fabAdd = findViewById(R.id.fabAdd);
         ImageButton btnTestAlert = findViewById(R.id.btnTestAlert);
 
         applySystemBarInsets(headerLayout, recyclerTasks, fabAdd);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            etSearch.setAutoHandwritingEnabled(true);
+        }
 
         adapter = new TaskAdapter(this);
         recyclerTasks.setLayoutManager(new LinearLayoutManager(this));
         recyclerTasks.setAdapter(adapter);
 
-        chipGroup.setOnCheckedStateChangeListener((group, checkedIds) -> {
-            if (checkedIds.contains(R.id.chipPending)) {
-                currentFilter = FilterMode.PENDING;
-            } else if (checkedIds.contains(R.id.chipDone)) {
-                currentFilter = FilterMode.DONE;
-            } else {
-                currentFilter = FilterMode.ALL;
-            }
+        btnFilterAll.setOnClickListener(v -> {
+            currentFilter = FilterMode.ALL;
             refreshList();
         });
+        btnFilterPending.setOnClickListener(v -> {
+            currentFilter = FilterMode.PENDING;
+            refreshList();
+        });
+        btnFilterDone.setOnClickListener(v -> {
+            currentFilter = FilterMode.DONE;
+            refreshList();
+        });
+
+        etSearch.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                searchQuery = s == null ? "" : s.toString().trim();
+                btnClearSearch.setVisibility(searchQuery.isEmpty() ? View.GONE : View.VISIBLE);
+                refreshList();
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) { }
+        });
+
+        btnClearSearch.setOnClickListener(v -> etSearch.setText(""));
 
         fabAdd.setOnClickListener(v -> showTaskDialog(null));
 
@@ -315,7 +358,7 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
         int marginEnd = (int) (10 * density);
         int badgeSize = (int) (26 * density);
         int badgeMargin = (int) (4 * density);
-        int dividerColor = ContextCompat.getColor(this, R.color.divider);
+        int strokeColor = ContextCompat.getColor(this, R.color.card_stroke);
 
         for (int i = 0; i < pendingAttachments.size(); i++) {
             String path = pendingAttachments.get(i);
@@ -329,8 +372,8 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
             cardLp.setMarginEnd(marginEnd);
             card.setLayoutParams(cardLp);
             card.setRadius(10 * density);
-            card.setCardElevation(0f);
-            card.setStrokeColor(dividerColor);
+            card.setCardElevation(1.5f * density);
+            card.setStrokeColor(strokeColor);
             card.setStrokeWidth((int) Math.max(1f, density));
 
             FrameLayout frame = new FrameLayout(this);
@@ -398,26 +441,47 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
         View view = LayoutInflater.from(this).inflate(R.layout.dialog_handwriting, null);
         HandwritingView handwritingView = view.findViewById(R.id.handwritingView);
         TextView tvToolDesc = view.findViewById(R.id.tvToolDesc);
-        ChipGroup chipGroupTools = view.findViewById(R.id.chipGroupTools);
+        Button btnToolPen = view.findViewById(R.id.btnToolPen);
+        Button btnToolPencil = view.findViewById(R.id.btnToolPencil);
+        Button btnToolFountain = view.findViewById(R.id.btnToolFountain);
+        Button btnToolBrush = view.findViewById(R.id.btnToolBrush);
         SwitchMaterial switchStylusOnly = view.findViewById(R.id.switchStylusOnly);
-        MaterialButton btnUndo = view.findViewById(R.id.btnUndoStroke);
-        MaterialButton btnClear = view.findViewById(R.id.btnClearCanvas);
+        Button btnUndo = view.findViewById(R.id.btnUndoStroke);
+        Button btnClear = view.findViewById(R.id.btnClearCanvas);
 
-        chipGroupTools.setOnCheckedStateChangeListener((group, checkedIds) -> {
-            if (checkedIds.contains(R.id.chipToolPencil)) {
-                handwritingView.setToolType(HandwritingView.ToolType.PENCIL);
-                tvToolDesc.setText(R.string.tool_desc_pencil);
-            } else if (checkedIds.contains(R.id.chipToolFountain)) {
-                handwritingView.setToolType(HandwritingView.ToolType.FOUNTAIN);
-                tvToolDesc.setText(R.string.tool_desc_fountain);
-            } else if (checkedIds.contains(R.id.chipToolBrush)) {
-                handwritingView.setToolType(HandwritingView.ToolType.BRUSH);
-                tvToolDesc.setText(R.string.tool_desc_brush);
-            } else {
-                handwritingView.setToolType(HandwritingView.ToolType.PEN);
-                tvToolDesc.setText(R.string.tool_desc_pen);
+        Button[] toolButtons = new Button[]{btnToolPen, btnToolPencil, btnToolFountain, btnToolBrush};
+        HandwritingView.ToolType[] toolTypes = new HandwritingView.ToolType[]{
+                HandwritingView.ToolType.PEN,
+                HandwritingView.ToolType.PENCIL,
+                HandwritingView.ToolType.FOUNTAIN,
+                HandwritingView.ToolType.BRUSH
+        };
+        int[] toolDescs = new int[]{
+                R.string.tool_desc_pen,
+                R.string.tool_desc_pencil,
+                R.string.tool_desc_fountain,
+                R.string.tool_desc_brush
+        };
+
+        Runnable selectToolZero = () -> {
+            for (int i = 0; i < toolButtons.length; i++) {
+                toolButtons[i].setSelected(i == 0);
             }
-        });
+            handwritingView.setToolType(toolTypes[0]);
+            tvToolDesc.setText(toolDescs[0]);
+        };
+        selectToolZero.run();
+
+        for (int i = 0; i < toolButtons.length; i++) {
+            final int toolIdx = i;
+            toolButtons[i].setOnClickListener(v -> {
+                for (int j = 0; j < toolButtons.length; j++) {
+                    toolButtons[j].setSelected(j == toolIdx);
+                }
+                handwritingView.setToolType(toolTypes[toolIdx]);
+                tvToolDesc.setText(toolDescs[toolIdx]);
+            });
+        }
 
         int[] swatchIds = new int[]{
                 R.id.colorBlack, R.id.colorBlue, R.id.colorRed,
@@ -425,9 +489,9 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
         };
         int[] swatchColors = new int[]{
                 Color.parseColor("#0F172A"),
-                Color.parseColor("#2563EB"),
-                Color.parseColor("#DC2626"),
-                Color.parseColor("#059669"),
+                Color.parseColor("#3B5BDB"),
+                Color.parseColor("#C81E1E"),
+                Color.parseColor("#047857"),
                 Color.parseColor("#EA580C"),
                 Color.parseColor("#7C3AED")
         };
@@ -446,8 +510,12 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
                 circle.setColor(swatchColors[i]);
                 if (i == selectedColorIndex[0]) {
                     circle.setStroke((int) (3 * density), Color.parseColor("#93C5FD"));
+                    swatchViews[i].setScaleX(1.12f);
+                    swatchViews[i].setScaleY(1.12f);
                 } else {
-                    circle.setStroke((int) (1 * density), Color.parseColor("#CBD5E1"));
+                    circle.setStroke((int) (1.5f * density), Color.WHITE);
+                    swatchViews[i].setScaleX(1.0f);
+                    swatchViews[i].setScaleY(1.0f);
                 }
                 swatchViews[i].setBackground(circle);
             }
@@ -515,16 +583,16 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
             etTaskTitle.setAutoHandwritingEnabled(true);
         }
 
-        MaterialButton btnQuickToday = dialogView.findViewById(R.id.btnQuickToday);
-        MaterialButton btnQuickTomorrow = dialogView.findViewById(R.id.btnQuickTomorrow);
-        MaterialButton btnQuickWeek = dialogView.findViewById(R.id.btnQuickWeek);
-        MaterialButton btnPickDate = dialogView.findViewById(R.id.btnPickDate);
+        Button btnQuickToday = dialogView.findViewById(R.id.btnQuickToday);
+        Button btnQuickTomorrow = dialogView.findViewById(R.id.btnQuickTomorrow);
+        Button btnQuickWeek = dialogView.findViewById(R.id.btnQuickWeek);
+        Button btnPickDate = dialogView.findViewById(R.id.btnPickDate);
         TextView tvDateError = dialogView.findViewById(R.id.tvDateError);
         SwitchMaterial switchReminderCalendar = dialogView.findViewById(R.id.switchReminderCalendar);
-        MaterialButton btnPickTime = dialogView.findViewById(R.id.btnPickTime);
-        MaterialButton btnPickGallery = dialogView.findViewById(R.id.btnPickGallery);
-        MaterialButton btnTakePhoto = dialogView.findViewById(R.id.btnTakePhoto);
-        MaterialButton btnWriteSPen = dialogView.findViewById(R.id.btnWriteSPen);
+        Button btnPickTime = dialogView.findViewById(R.id.btnPickTime);
+        Button btnPickGallery = dialogView.findViewById(R.id.btnPickGallery);
+        Button btnTakePhoto = dialogView.findViewById(R.id.btnTakePhoto);
+        Button btnWriteSPen = dialogView.findViewById(R.id.btnWriteSPen);
 
         activeAttachmentsSection = dialogView.findViewById(R.id.attachmentsSection);
         activeAttachmentsCount = dialogView.findViewById(R.id.tvAttachmentsCount);
@@ -552,6 +620,14 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
             } else {
                 btnPickDate.setText(R.string.choose_date);
             }
+
+            long todayMs = startOfDayOffset(0);
+            long tomorrowMs = startOfDayOffset(1);
+            long weekMs = startOfDayOffset(7);
+            Long due = selectedDueMillis[0];
+            btnQuickToday.setSelected(due != null && sameCalendarDay(due, todayMs));
+            btnQuickTomorrow.setSelected(due != null && sameCalendarDay(due, tomorrowMs));
+            btnQuickWeek.setSelected(due != null && sameCalendarDay(due, weekMs));
         };
 
         Runnable updateTimeButton = () -> {
@@ -761,6 +837,33 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
     }
 
     @Override
+    public void onPostponeOneDay(TaskItem task) {
+        Calendar cal = Calendar.getInstance();
+        cal.setTimeInMillis(task.dueDateMillis);
+        cal.set(Calendar.HOUR_OF_DAY, 0);
+        cal.set(Calendar.MINUTE, 0);
+        cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
+        cal.add(Calendar.DAY_OF_YEAR, 1);
+        task.dueDateMillis = cal.getTimeInMillis();
+
+        long eventId = -1L;
+        if (task.reminderEnabled && !task.completed) {
+            eventId = CalendarSyncHelper.upsertTaskEvent(this, task);
+            task.calendarEventId = eventId;
+            ReminderScheduler.scheduleForTask(this, task);
+        }
+
+        storage.saveTasks(allTasks);
+        refreshList();
+        Toast.makeText(
+                this,
+                eventId > 0L ? R.string.task_postponed_calendar : R.string.task_postponed,
+                Toast.LENGTH_SHORT
+        ).show();
+    }
+
+    @Override
     public void onDeleteRequested(TaskItem task) {
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.delete_confirm_title)
@@ -855,6 +958,7 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
         List<TaskItem> filtered = new ArrayList<>();
         int pendingCount = 0;
         int doneCount = 0;
+        String queryLower = searchQuery.toLowerCase(Locale.getDefault());
 
         for (TaskItem task : allTasks) {
             if (task.completed) {
@@ -863,9 +967,14 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
                 pendingCount++;
             }
 
-            if (currentFilter == FilterMode.ALL
+            boolean matchesFilter = (currentFilter == FilterMode.ALL)
                     || (currentFilter == FilterMode.PENDING && !task.completed)
-                    || (currentFilter == FilterMode.DONE && task.completed)) {
+                    || (currentFilter == FilterMode.DONE && task.completed);
+
+            boolean matchesQuery = queryLower.isEmpty()
+                    || (task.title != null && task.title.toLowerCase(Locale.getDefault()).contains(queryLower));
+
+            if (matchesFilter && matchesQuery) {
                 filtered.add(task);
             }
         }
@@ -884,15 +993,57 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
 
         adapter.submitList(filtered);
 
-        if (allTasks.isEmpty()) {
+        int totalCount = allTasks.size();
+        btnFilterAll.setText(getString(R.string.filter_all) + " (" + totalCount + ")");
+        btnFilterPending.setText(getString(R.string.filter_pending) + " (" + pendingCount + ")");
+        btnFilterDone.setText(getString(R.string.filter_done) + " (" + doneCount + ")");
+
+        btnFilterAll.setSelected(currentFilter == FilterMode.ALL);
+        btnFilterPending.setSelected(currentFilter == FilterMode.PENDING);
+        btnFilterDone.setSelected(currentFilter == FilterMode.DONE);
+
+        if (totalCount == 0) {
             tvSummary.setText(R.string.subtitle_empty);
+            layoutProgress.setVisibility(View.GONE);
         } else {
             tvSummary.setText(pendingCount + " pendiente(s) · " + doneCount + " hecha(s)");
+            int percent = Math.round((doneCount * 100f) / totalCount);
+            progressTasks.setProgress(percent);
+            tvProgressPercent.setText(percent + "%");
+            layoutProgress.setVisibility(View.VISIBLE);
         }
 
         boolean isEmpty = filtered.isEmpty();
         emptyState.setVisibility(isEmpty ? View.VISIBLE : View.GONE);
         recyclerTasks.setVisibility(isEmpty ? View.GONE : View.VISIBLE);
+
+        if (isEmpty) {
+            if (!queryLower.isEmpty()) {
+                tvEmptyTitle.setText(R.string.empty_search_title);
+                tvEmptyDesc.setText(R.string.empty_search_desc);
+            } else if (totalCount == 0) {
+                tvEmptyTitle.setText(R.string.empty_title);
+                tvEmptyDesc.setText(R.string.empty_desc);
+            } else if (currentFilter == FilterMode.PENDING) {
+                tvEmptyTitle.setText(R.string.empty_pending_title);
+                tvEmptyDesc.setText(R.string.empty_pending_desc);
+            } else if (currentFilter == FilterMode.DONE) {
+                tvEmptyTitle.setText(R.string.empty_done_title);
+                tvEmptyDesc.setText(R.string.empty_done_desc);
+            } else {
+                tvEmptyTitle.setText(R.string.empty_title);
+                tvEmptyDesc.setText(R.string.empty_desc);
+            }
+        }
+    }
+
+    private static boolean sameCalendarDay(long millisA, long millisB) {
+        Calendar a = Calendar.getInstance();
+        a.setTimeInMillis(millisA);
+        Calendar b = Calendar.getInstance();
+        b.setTimeInMillis(millisB);
+        return a.get(Calendar.YEAR) == b.get(Calendar.YEAR)
+                && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR);
     }
 
     private static long startOfDayOffset(int days) {

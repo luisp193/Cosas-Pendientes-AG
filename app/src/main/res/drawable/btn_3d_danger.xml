@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <layer-list>
+            <item android:top="2.5dp">
+                <shape android:shape="rectangle">
+                    <corners android:radius="12dp" />
+                    <solid android:color="@color/btn3d_danger_base" />
+                </shape>
+            </item>
+            <item android:bottom="0.5dp" android:top="2.5dp">
+                <shape android:shape="rectangle">
+                    <corners android:radius="12dp" />
+                    <solid android:color="@color/btn3d_danger_bottom" />
+                    <stroke android:width="1dp" android:color="@color/btn3d_danger_base" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+    <item>
+        <layer-list>
+            <item android:top="3dp">
+                <shape android:shape="rectangle">
+                    <corners android:radius="12dp" />
+                    <solid android:color="@color/btn3d_danger_base" />
+                </shape>
+            </item>
+            <item android:bottom="3dp">
+                <shape android:shape="rectangle">
+                    <corners android:radius="12dp" />
+                    <gradient
+                        android:angle="270"
+                        android:endColor="@color/btn3d_danger_bottom"
+                        android:startColor="@color/btn3d_danger_top" />
+                    <stroke android:width="1dp" android:color="#F6B8B8" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+</selector>
