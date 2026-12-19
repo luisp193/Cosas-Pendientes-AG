@@ -8,17 +8,23 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.ImageButton;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -27,6 +33,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton;
@@ -40,8 +47,10 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTaskActionListener {
@@ -59,12 +68,14 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
 
     private final SimpleDateFormat displayDateFormat = new SimpleDateFormat("dd/MM/yyyy", new Locale("es", "ES"));
 
-    // State for the active "add task" dialog photo / S Pen note attachment
-    private String pendingPhotoPath = null;
-    private boolean pendingIsHandwritten = false;
+    // State for the active add/edit task dialog — supports MULTIPLE photos + S Pen notes simultaneously
+    private final List<String> pendingAttachments = new ArrayList<>();
+    private final Set<String> sessionCreatedFiles = new HashSet<>();
+    private boolean sessionAddedHandwritten = false;
     private String tempCameraPath = null;
-    private ImageView activePreviewImage = null;
-    private View activePreviewContainer = null;
+    private View activeAttachmentsSection = null;
+    private TextView activeAttachmentsCount = null;
+    private LinearLayout activeAttachmentsStrip = null;
 
     private ActivityResultLauncher<String> galleryLauncher;
     private ActivityResultLauncher<Uri> cameraLauncher;
@@ -74,16 +85,25 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        galleryLauncher = registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
-            if (uri == null) {
+        // Support selecting 1 OR multiple photos from Gallery without overwriting existing attachments
+        galleryLauncher = registerForActivityResult(new ActivityResultContracts.GetMultipleContents(), uris -> {
+            if (uris == null || uris.isEmpty()) {
                 return;
             }
-            String savedPath = PhotoUtils.saveResizedFromUri(this, uri);
-            if (savedPath == null) {
+            int added = 0;
+            for (Uri uri : uris) {
+                if (uri == null) {
+                    continue;
+                }
+                String savedPath = PhotoUtils.saveResizedFromUri(this, uri);
+                if (savedPath != null) {
+                    appendPendingAttachment(savedPath, false);
+                    added++;
+                }
+            }
+            if (added == 0) {
                 Toast.makeText(this, R.string.error_photo_save, Toast.LENGTH_SHORT).show();
-                return;
             }
-            replacePendingPhoto(savedPath, false);
         });
 
         cameraLauncher = registerForActivityResult(new ActivityResultContracts.TakePicture(), success -> {
@@ -96,7 +116,7 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
                     Toast.makeText(this, R.string.error_photo_save, Toast.LENGTH_SHORT).show();
                     return;
                 }
-                replacePendingPhoto(resizedPath, false);
+                appendPendingAttachment(resizedPath, false);
             } else {
                 PhotoUtils.deletePhotoFile(tempCameraPath);
                 tempCameraPath = null;
@@ -113,7 +133,6 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
         ChipGroup chipGroup = findViewById(R.id.chipGroupFilter);
         ExtendedFloatingActionButton fabAdd = findViewById(R.id.fabAdd);
 
-        // Respect Android system bars (status bar & 3-button / gesture navigation bar)
         applySystemBarInsets(headerLayout, recyclerTasks, fabAdd);
 
         adapter = new TaskAdapter(this);
@@ -131,7 +150,7 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
             refreshList();
         });
 
-        fabAdd.setOnClickListener(v -> showAddTaskDialog());
+        fabAdd.setOnClickListener(v -> showTaskDialog(null));
 
         refreshList();
     }
@@ -171,29 +190,111 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
         });
     }
 
-    private void replacePendingPhoto(String newPath, boolean isHandwritten) {
-        if (pendingPhotoPath != null && !pendingPhotoPath.equals(newPath)) {
-            PhotoUtils.deletePhotoFile(pendingPhotoPath);
-        }
-        pendingPhotoPath = newPath;
-        pendingIsHandwritten = (newPath != null) && isHandwritten;
-        updateActivePhotoPreview();
-    }
-
-    private void updateActivePhotoPreview() {
-        if (activePreviewContainer == null || activePreviewImage == null) {
+    private void appendPendingAttachment(String newPath, boolean isHandwritten) {
+        if (newPath == null || newPath.isEmpty()) {
             return;
         }
-        if (pendingPhotoPath != null) {
-            Bitmap bmp = PhotoUtils.loadBitmapFromPath(pendingPhotoPath, 720);
-            if (bmp != null) {
-                activePreviewImage.setImageBitmap(bmp);
-                activePreviewContainer.setVisibility(View.VISIBLE);
-                return;
-            }
+        pendingAttachments.add(newPath);
+        sessionCreatedFiles.add(newPath);
+        if (isHandwritten) {
+            sessionAddedHandwritten = true;
         }
-        activePreviewImage.setImageDrawable(null);
-        activePreviewContainer.setVisibility(View.GONE);
+        refreshActiveAttachmentsStrip();
+    }
+
+    private void removePendingAttachmentAt(int index) {
+        if (index < 0 || index >= pendingAttachments.size()) {
+            return;
+        }
+        String removed = pendingAttachments.remove(index);
+        // Only delete immediately if created during this editing session; existing task photos
+        // are deleted on Save so Cancel preserves the original task untouched.
+        if (sessionCreatedFiles.remove(removed)) {
+            PhotoUtils.deletePhotoFile(removed);
+        }
+        refreshActiveAttachmentsStrip();
+    }
+
+    private void refreshActiveAttachmentsStrip() {
+        if (activeAttachmentsSection == null || activeAttachmentsStrip == null || activeAttachmentsCount == null) {
+            return;
+        }
+        activeAttachmentsStrip.removeAllViews();
+
+        if (pendingAttachments.isEmpty()) {
+            activeAttachmentsSection.setVisibility(View.GONE);
+            return;
+        }
+
+        activeAttachmentsSection.setVisibility(View.VISIBLE);
+        int count = pendingAttachments.size();
+        activeAttachmentsCount.setText(count == 1 ? "1 archivo adjunto" : count + " archivos adjuntos");
+
+        float density = getResources().getDisplayMetrics().density;
+        int cardSize = (int) (96 * density);
+        int marginEnd = (int) (10 * density);
+        int badgeSize = (int) (26 * density);
+        int badgeMargin = (int) (4 * density);
+        int dividerColor = ContextCompat.getColor(this, R.color.divider);
+
+        for (int i = 0; i < pendingAttachments.size(); i++) {
+            String path = pendingAttachments.get(i);
+            Bitmap thumb = PhotoUtils.loadBitmapFromPath(path, 360);
+            if (thumb == null) {
+                continue;
+            }
+
+            MaterialCardView card = new MaterialCardView(this);
+            LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(cardSize, cardSize);
+            cardLp.setMarginEnd(marginEnd);
+            card.setLayoutParams(cardLp);
+            card.setRadius(10 * density);
+            card.setCardElevation(0f);
+            card.setStrokeColor(dividerColor);
+            card.setStrokeWidth((int) Math.max(1f, density));
+
+            FrameLayout frame = new FrameLayout(this);
+            frame.setLayoutParams(new ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+            ));
+
+            ImageView iv = new ImageView(this);
+            iv.setLayoutParams(new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+            ));
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            iv.setImageBitmap(thumb);
+            iv.setContentDescription(getString(R.string.photo_preview));
+            final int viewIdx = i;
+            iv.setOnClickListener(v -> showPhotoViewer(
+                    getString(R.string.photo_preview),
+                    new ArrayList<>(pendingAttachments),
+                    viewIdx
+            ));
+            frame.addView(iv);
+
+            ImageButton btnRemove = new ImageButton(this);
+            FrameLayout.LayoutParams rmLp = new FrameLayout.LayoutParams(badgeSize, badgeSize);
+            rmLp.gravity = Gravity.TOP | Gravity.END;
+            rmLp.setMargins(badgeMargin, badgeMargin, badgeMargin, badgeMargin);
+            btnRemove.setLayoutParams(rmLp);
+            GradientDrawable badgeBg = new GradientDrawable();
+            badgeBg.setShape(GradientDrawable.OVAL);
+            badgeBg.setColor(Color.argb(200, 15, 23, 42));
+            btnRemove.setBackground(badgeBg);
+            btnRemove.setImageResource(R.drawable.ic_close_small);
+            btnRemove.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            btnRemove.setPadding((int) (4 * density), (int) (4 * density), (int) (4 * density), (int) (4 * density));
+            btnRemove.setContentDescription(getString(R.string.remove_photo));
+            final int removeIdx = i;
+            btnRemove.setOnClickListener(v -> removePendingAttachmentAt(removeIdx));
+            frame.addView(btnRemove);
+
+            card.addView(frame);
+            activeAttachmentsStrip.addView(card);
+        }
     }
 
     private void launchCamera() {
@@ -306,7 +407,8 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
                         Toast.makeText(this, R.string.error_photo_save, Toast.LENGTH_SHORT).show();
                         return;
                     }
-                    replacePendingPhoto(savedPath, true);
+                    // Append S Pen note alongside any existing photos (never replaces them!)
+                    appendPendingAttachment(savedPath, true);
                     dialog.dismiss();
                 })
         );
@@ -314,9 +416,17 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
         dialog.show();
     }
 
-    private void showAddTaskDialog() {
-        pendingPhotoPath = null;
-        pendingIsHandwritten = false;
+    private void showTaskDialog(@Nullable TaskItem taskToEdit) {
+        final boolean isEditing = (taskToEdit != null);
+        pendingAttachments.clear();
+        sessionCreatedFiles.clear();
+        sessionAddedHandwritten = false;
+
+        final List<String> originalPhotos = new ArrayList<>();
+        if (isEditing) {
+            originalPhotos.addAll(taskToEdit.photoPaths);
+            pendingAttachments.addAll(taskToEdit.photoPaths);
+        }
 
         View dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_add_task, null);
         TextInputLayout tilTaskTitle = dialogView.findViewById(R.id.tilTaskTitle);
@@ -335,13 +445,20 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
         MaterialButton btnPickGallery = dialogView.findViewById(R.id.btnPickGallery);
         MaterialButton btnTakePhoto = dialogView.findViewById(R.id.btnTakePhoto);
         MaterialButton btnWriteSPen = dialogView.findViewById(R.id.btnWriteSPen);
-        MaterialButton btnRemovePhoto = dialogView.findViewById(R.id.btnRemovePhoto);
 
-        activePreviewContainer = dialogView.findViewById(R.id.photoPreviewContainer);
-        activePreviewImage = dialogView.findViewById(R.id.ivPhotoPreview);
+        activeAttachmentsSection = dialogView.findViewById(R.id.attachmentsSection);
+        activeAttachmentsCount = dialogView.findViewById(R.id.tvAttachmentsCount);
+        activeAttachmentsStrip = dialogView.findViewById(R.id.attachmentsStrip);
 
-        final Long[] selectedDueMillis = new Long[]{null};
+        final Long[] selectedDueMillis = new Long[]{isEditing ? taskToEdit.dueDateMillis : null};
         final boolean[] savedSuccessfully = new boolean[]{false};
+
+        if (isEditing) {
+            etTaskTitle.setText(taskToEdit.title);
+            if (etTaskTitle.getText() != null) {
+                etTaskTitle.setSelection(etTaskTitle.getText().length());
+            }
+        }
 
         Runnable updateDateButton = () -> {
             if (selectedDueMillis[0] != null) {
@@ -351,6 +468,8 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
                 btnPickDate.setText(R.string.choose_date);
             }
         };
+        updateDateButton.run();
+        refreshActiveAttachmentsStrip();
 
         btnQuickToday.setOnClickListener(v -> {
             selectedDueMillis[0] = startOfDayOffset(0);
@@ -391,23 +510,27 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
         btnPickGallery.setOnClickListener(v -> galleryLauncher.launch("image/*"));
         btnTakePhoto.setOnClickListener(v -> launchCamera());
         btnWriteSPen.setOnClickListener(v -> showHandwritingDialog());
-        btnRemovePhoto.setOnClickListener(v -> replacePendingPhoto(null, false));
 
         AlertDialog dialog = new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.dialog_title)
+                .setTitle(isEditing ? R.string.dialog_edit_title : R.string.dialog_title)
                 .setView(dialogView)
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.save, null)
                 .create();
 
         dialog.setOnDismissListener(d -> {
-            if (!savedSuccessfully[0] && pendingPhotoPath != null) {
-                PhotoUtils.deletePhotoFile(pendingPhotoPath);
+            if (!savedSuccessfully[0]) {
+                // Clean up only files newly created during this cancelled dialog; keep original task photos intact
+                for (String created : sessionCreatedFiles) {
+                    PhotoUtils.deletePhotoFile(created);
+                }
             }
-            pendingPhotoPath = null;
-            pendingIsHandwritten = false;
-            activePreviewImage = null;
-            activePreviewContainer = null;
+            pendingAttachments.clear();
+            sessionCreatedFiles.clear();
+            sessionAddedHandwritten = false;
+            activeAttachmentsSection = null;
+            activeAttachmentsCount = null;
+            activeAttachmentsStrip = null;
         });
 
         dialog.setOnShowListener(d -> {
@@ -415,10 +538,9 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
                 String title = etTaskTitle.getText() == null ? "" : etTaskTitle.getText().toString().trim();
                 boolean valid = true;
 
-                // Allow saving without typing if an S Pen note or photo is attached
                 if (title.isEmpty()) {
-                    if (pendingPhotoPath != null) {
-                        title = getString(pendingIsHandwritten
+                    if (!pendingAttachments.isEmpty()) {
+                        title = getString(sessionAddedHandwritten
                                 ? R.string.default_handwritten_title
                                 : R.string.default_photo_title);
                         tilTaskTitle.setError(null);
@@ -441,19 +563,34 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
                     return;
                 }
 
-                TaskItem newTask = new TaskItem(
-                        UUID.randomUUID().toString(),
-                        title,
-                        selectedDueMillis[0],
-                        System.currentTimeMillis(),
-                        false,
-                        pendingPhotoPath
-                );
+                if (isEditing) {
+                    // Delete original files that the user removed during editing
+                    Set<String> kept = new HashSet<>(pendingAttachments);
+                    for (String oldPath : originalPhotos) {
+                        if (!kept.contains(oldPath)) {
+                            PhotoUtils.deletePhotoFile(oldPath);
+                        }
+                    }
+                    taskToEdit.title = title;
+                    taskToEdit.dueDateMillis = selectedDueMillis[0];
+                    taskToEdit.photoPaths.clear();
+                    taskToEdit.photoPaths.addAll(pendingAttachments);
+                } else {
+                    TaskItem newTask = new TaskItem(
+                            UUID.randomUUID().toString(),
+                            title,
+                            selectedDueMillis[0],
+                            System.currentTimeMillis(),
+                            false,
+                            new ArrayList<>(pendingAttachments)
+                    );
+                    allTasks.add(newTask);
+                }
+
                 savedSuccessfully[0] = true;
-                allTasks.add(newTask);
                 storage.saveTasks(allTasks);
                 refreshList();
-                Toast.makeText(this, R.string.task_saved, Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, isEditing ? R.string.task_updated : R.string.task_saved, Toast.LENGTH_SHORT).show();
                 dialog.dismiss();
             });
         });
@@ -469,14 +606,19 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
     }
 
     @Override
+    public void onEditRequested(TaskItem task) {
+        showTaskDialog(task);
+    }
+
+    @Override
     public void onDeleteRequested(TaskItem task) {
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.delete_confirm_title)
                 .setMessage(getString(R.string.delete_confirm_msg) + "\n\n\"" + task.title + "\"")
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.delete, (dialog, which) -> {
-                    if (task.hasPhoto()) {
-                        PhotoUtils.deletePhotoFile(task.photoPath);
+                    for (String photoPath : task.photoPaths) {
+                        PhotoUtils.deletePhotoFile(photoPath);
                     }
                     allTasks.remove(task);
                     storage.saveTasks(allTasks);
@@ -487,27 +629,74 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
     }
 
     @Override
-    public void onPhotoClicked(TaskItem task) {
-        Bitmap bmp = PhotoUtils.loadBitmapFromPath(task.photoPath, 1280);
-        if (bmp == null) {
+    public void onPhotoClicked(TaskItem task, int photoIndex) {
+        showPhotoViewer(task.title, task.photoPaths, photoIndex);
+    }
+
+    private void showPhotoViewer(String title, List<String> paths, int startIndex) {
+        if (paths == null || paths.isEmpty()) {
             return;
         }
+        final int[] currentIdx = new int[]{Math.max(0, Math.min(startIndex, paths.size() - 1))};
+
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (12 * getResources().getDisplayMetrics().density);
+        container.setPadding(pad, pad, pad, pad);
+
         ImageView fullView = new ImageView(this);
         fullView.setAdjustViewBounds(true);
         fullView.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        fullView.setImageBitmap(bmp);
-        int pad = (int) (12 * getResources().getDisplayMetrics().density);
-        fullView.setPadding(pad, pad, pad, pad);
-        fullView.setLayoutParams(new ViewGroup.LayoutParams(
+        fullView.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
         ));
+        container.addView(fullView);
 
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(task.title)
-                .setView(fullView)
-                .setPositiveButton(R.string.close, null)
-                .show();
+        TextView tvCounter = new TextView(this);
+        tvCounter.setGravity(Gravity.CENTER);
+        tvCounter.setPadding(0, (int) (8 * getResources().getDisplayMetrics().density), 0, 0);
+        tvCounter.setTextColor(ContextCompat.getColor(this, R.color.text_secondary));
+        tvCounter.setTextSize(13f);
+        if (paths.size() > 1) {
+            container.addView(tvCounter);
+        }
+
+        Runnable renderPhoto = () -> {
+            Bitmap bmp = PhotoUtils.loadBitmapFromPath(paths.get(currentIdx[0]), 1280);
+            if (bmp != null) {
+                fullView.setImageBitmap(bmp);
+            }
+            if (paths.size() > 1) {
+                tvCounter.setText((currentIdx[0] + 1) + " / " + paths.size());
+            }
+        };
+        renderPhoto.run();
+
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(this)
+                .setTitle(title)
+                .setView(container)
+                .setPositiveButton(R.string.close, null);
+
+        if (paths.size() > 1) {
+            builder.setNeutralButton(R.string.prev_photo, null);
+            builder.setNegativeButton(R.string.next_photo, null);
+        }
+
+        AlertDialog dialog = builder.create();
+        if (paths.size() > 1) {
+            dialog.setOnShowListener(d -> {
+                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+                    currentIdx[0] = (currentIdx[0] - 1 + paths.size()) % paths.size();
+                    renderPhoto.run();
+                });
+                dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v -> {
+                    currentIdx[0] = (currentIdx[0] + 1) % paths.size();
+                    renderPhoto.run();
+                });
+            });
+        }
+        dialog.show();
     }
 
     private void refreshList() {

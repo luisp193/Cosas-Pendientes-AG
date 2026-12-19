@@ -51,4 +51,10 @@
     <string name="tool_desc_pencil">Lápiz grafito: textura de papel rugoso. Inclina el S Pen para sombrear.</string>
     <string name="tool_desc_fountain">Pluma estilo Montblanc: plumín oblicuo con bajadas gruesas, trazos finos y sombreado de tinta.</string>
     <string name="tool_desc_brush">Pincel: cerdas expresivas sensibles a la presión y velocidad.</string>
+    <string name="dialog_edit_title">Editar tarea pendiente</string>
+    <string name="edit_task">Editar</string>
+    <string name="task_updated">Tarea actualizada</string>
+    <string name="label_attachments">Fotos y notas con S Pen (puedes añadir varias)</string>
+    <string name="prev_photo">Anterior</string>
+    <string name="next_photo">Siguiente</string>
 </resources>

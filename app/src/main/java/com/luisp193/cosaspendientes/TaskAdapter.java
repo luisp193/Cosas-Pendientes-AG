@@ -1,5 +1,6 @@
 package com.luisp193.cosaspendientes;
 
+import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Paint;
 import android.graphics.drawable.GradientDrawable;
@@ -9,11 +10,14 @@ import android.view.ViewGroup;
 import android.widget.CheckBox;
 import android.widget.ImageButton;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
+
+import com.google.android.material.card.MaterialCardView;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -27,8 +31,9 @@ public class TaskAdapter extends RecyclerView.Adapter<TaskAdapter.TaskViewHolder
 
     public interface OnTaskActionListener {
         void onToggleCompleted(TaskItem task, boolean completed);
+        void onEditRequested(TaskItem task);
         void onDeleteRequested(TaskItem task);
-        void onPhotoClicked(TaskItem task);
+        void onPhotoClicked(TaskItem task, int photoIndex);
     }
 
     private final List<TaskItem> items = new ArrayList<>();
@@ -66,23 +71,27 @@ public class TaskAdapter extends RecyclerView.Adapter<TaskAdapter.TaskViewHolder
 
     class TaskViewHolder extends RecyclerView.ViewHolder {
         private final CheckBox cbDone;
+        private final View taskContentArea;
         private final TextView tvTitle;
         private final TextView tvDeadlineBadge;
         private final TextView tvStatusHint;
         private final TextView tvCreatedDate;
-        private final View cardTaskPhoto;
-        private final ImageView ivTaskPhoto;
+        private final View scrollTaskPhotos;
+        private final LinearLayout layoutTaskPhotos;
+        private final ImageButton btnEdit;
         private final ImageButton btnDelete;
 
         TaskViewHolder(@NonNull View itemView) {
             super(itemView);
             cbDone = itemView.findViewById(R.id.cbDone);
+            taskContentArea = itemView.findViewById(R.id.taskContentArea);
             tvTitle = itemView.findViewById(R.id.tvTitle);
             tvDeadlineBadge = itemView.findViewById(R.id.tvDeadlineBadge);
             tvStatusHint = itemView.findViewById(R.id.tvStatusHint);
             tvCreatedDate = itemView.findViewById(R.id.tvCreatedDate);
-            cardTaskPhoto = itemView.findViewById(R.id.cardTaskPhoto);
-            ivTaskPhoto = itemView.findViewById(R.id.ivTaskPhoto);
+            scrollTaskPhotos = itemView.findViewById(R.id.scrollTaskPhotos);
+            layoutTaskPhotos = itemView.findViewById(R.id.layoutTaskPhotos);
+            btnEdit = itemView.findViewById(R.id.btnEdit);
             btnDelete = itemView.findViewById(R.id.btnDelete);
         }
 
@@ -102,26 +111,63 @@ public class TaskAdapter extends RecyclerView.Adapter<TaskAdapter.TaskViewHolder
             tvDeadlineBadge.setText("Plazo: " + deadlineFormat.format(new Date(task.dueDateMillis)));
             tvCreatedDate.setText("Guardada el " + createdFormat.format(new Date(task.createdAtMillis)));
 
-            if (task.hasPhoto()) {
-                Bitmap thumb = PhotoUtils.loadBitmapFromPath(task.photoPath, 360);
-                if (thumb != null) {
-                    ivTaskPhoto.setImageBitmap(thumb);
-                    cardTaskPhoto.setVisibility(View.VISIBLE);
-                    cardTaskPhoto.setOnClickListener(v -> listener.onPhotoClicked(task));
-                } else {
-                    cardTaskPhoto.setVisibility(View.GONE);
-                    cardTaskPhoto.setOnClickListener(null);
-                }
-            } else {
-                ivTaskPhoto.setImageDrawable(null);
-                cardTaskPhoto.setVisibility(View.GONE);
-                cardTaskPhoto.setOnClickListener(null);
-            }
-
+            bindThumbnails(task);
             applyStatusStyle(task);
 
+            taskContentArea.setOnClickListener(v -> listener.onEditRequested(task));
+            btnEdit.setOnClickListener(v -> listener.onEditRequested(task));
             cbDone.setOnCheckedChangeListener((buttonView, isChecked) -> listener.onToggleCompleted(task, isChecked));
             btnDelete.setOnClickListener(v -> listener.onDeleteRequested(task));
+        }
+
+        private void bindThumbnails(TaskItem task) {
+            layoutTaskPhotos.removeAllViews();
+            if (!task.hasPhotos()) {
+                scrollTaskPhotos.setVisibility(View.GONE);
+                return;
+            }
+
+            Context ctx = itemView.getContext();
+            int thumbW = (int) dpToPx(96);
+            int thumbH = (int) dpToPx(74);
+            int marginEnd = (int) dpToPx(8);
+            int radius = (int) dpToPx(10);
+            int strokeColor = ContextCompat.getColor(ctx, R.color.divider);
+
+            int visibleCount = 0;
+            for (int i = 0; i < task.photoPaths.size(); i++) {
+                String path = task.photoPaths.get(i);
+                Bitmap thumb = PhotoUtils.loadBitmapFromPath(path, 320);
+                if (thumb == null) {
+                    continue;
+                }
+
+                MaterialCardView card = new MaterialCardView(ctx);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(thumbW, thumbH);
+                lp.setMarginEnd(marginEnd);
+                card.setLayoutParams(lp);
+                card.setRadius(radius);
+                card.setCardElevation(0f);
+                card.setStrokeColor(strokeColor);
+                card.setStrokeWidth((int) Math.max(1f, dpToPx(1)));
+
+                ImageView iv = new ImageView(ctx);
+                iv.setLayoutParams(new ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                ));
+                iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                iv.setImageBitmap(thumb);
+                iv.setContentDescription(ctx.getString(R.string.photo_preview));
+                card.addView(iv);
+
+                final int photoIndex = i;
+                card.setOnClickListener(v -> listener.onPhotoClicked(task, photoIndex));
+                layoutTaskPhotos.addView(card);
+                visibleCount++;
+            }
+
+            scrollTaskPhotos.setVisibility(visibleCount > 0 ? View.VISIBLE : View.GONE);
         }
 
         private void applyStatusStyle(TaskItem task) {

@@ -3,6 +3,8 @@ package com.luisp193.cosaspendientes;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Matrix;
+import android.media.ExifInterface;
 import android.net.Uri;
 
 import java.io.File;
@@ -36,6 +38,7 @@ public final class PhotoUtils {
         if (bitmap == null) {
             return null;
         }
+        bitmap = applyExifRotation(context, sourceUri, bitmap);
         return saveBitmap(context, bitmap);
     }
 
@@ -83,6 +86,38 @@ public final class PhotoUtils {
             //noinspection ResultOfMethodCallIgnored
             file.delete();
         }
+    }
+
+    private static Bitmap applyExifRotation(Context context, Uri uri, Bitmap bitmap) {
+        int rotationDegrees = 0;
+        try (InputStream is = context.getContentResolver().openInputStream(uri)) {
+            if (is != null) {
+                ExifInterface exif = new ExifInterface(is);
+                int orientation = exif.getAttributeInt(
+                        ExifInterface.TAG_ORIENTATION,
+                        ExifInterface.ORIENTATION_NORMAL
+                );
+                if (orientation == ExifInterface.ORIENTATION_ROTATE_90) {
+                    rotationDegrees = 90;
+                } else if (orientation == ExifInterface.ORIENTATION_ROTATE_180) {
+                    rotationDegrees = 180;
+                } else if (orientation == ExifInterface.ORIENTATION_ROTATE_270) {
+                    rotationDegrees = 270;
+                }
+            }
+        } catch (IOException ignored) {
+        }
+
+        if (rotationDegrees == 0) {
+            return bitmap;
+        }
+        Matrix matrix = new Matrix();
+        matrix.postRotate(rotationDegrees);
+        Bitmap rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
+        if (rotated != bitmap) {
+            bitmap.recycle();
+        }
+        return rotated;
     }
 
     private static Bitmap decodeSampledBitmap(Context context, Uri uri, int maxDim) {
