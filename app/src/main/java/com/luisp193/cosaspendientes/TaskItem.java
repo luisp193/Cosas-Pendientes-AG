@@ -8,14 +8,20 @@ public class TaskItem {
     public final String title;
     public final long dueDateMillis;
     public final long createdAtMillis;
+    public final String photoPath;
     public boolean completed;
 
-    public TaskItem(String id, String title, long dueDateMillis, long createdAtMillis, boolean completed) {
+    public TaskItem(String id, String title, long dueDateMillis, long createdAtMillis, boolean completed, String photoPath) {
         this.id = id;
         this.title = title;
         this.dueDateMillis = dueDateMillis;
         this.createdAtMillis = createdAtMillis;
         this.completed = completed;
+        this.photoPath = photoPath == null ? "" : photoPath;
+    }
+
+    public boolean hasPhoto() {
+        return photoPath != null && !photoPath.isEmpty();
     }
 
     public JSONObject toJson() throws JSONException {
@@ -25,6 +31,7 @@ public class TaskItem {
         obj.put("dueDateMillis", dueDateMillis);
         obj.put("createdAtMillis", createdAtMillis);
         obj.put("completed", completed);
+        obj.put("photoPath", photoPath);
         return obj;
     }
 
@@ -34,7 +41,8 @@ public class TaskItem {
                 obj.getString("title"),
                 obj.getLong("dueDateMillis"),
                 obj.getLong("createdAtMillis"),
-                obj.optBoolean("completed", false)
+                obj.optBoolean("completed", false),
+                obj.optString("photoPath", "")
         );
     }
 }

@@ -1,14 +1,22 @@
 package com.luisp193.cosaspendientes;
 
 import android.app.DatePickerDialog;
+import android.content.ActivityNotFoundException;
+import android.graphics.Bitmap;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.FileProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -19,6 +27,7 @@ import com.google.android.material.floatingactionbutton.ExtendedFloatingActionBu
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 
+import java.io.File;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -43,10 +52,48 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
 
     private final SimpleDateFormat displayDateFormat = new SimpleDateFormat("dd/MM/yyyy", new Locale("es", "ES"));
 
+    // State for the active "add task" dialog photo picker
+    private String pendingPhotoPath = null;
+    private String tempCameraPath = null;
+    private ImageView activePreviewImage = null;
+    private View activePreviewContainer = null;
+
+    private ActivityResultLauncher<String> galleryLauncher;
+    private ActivityResultLauncher<Uri> cameraLauncher;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+
+        galleryLauncher = registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
+            if (uri == null) {
+                return;
+            }
+            String savedPath = PhotoUtils.saveResizedFromUri(this, uri);
+            if (savedPath == null) {
+                Toast.makeText(this, R.string.error_photo_save, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            replacePendingPhoto(savedPath);
+        });
+
+        cameraLauncher = registerForActivityResult(new ActivityResultContracts.TakePicture(), success -> {
+            if (success && tempCameraPath != null) {
+                Uri uri = Uri.fromFile(new File(tempCameraPath));
+                String resizedPath = PhotoUtils.saveResizedFromUri(this, uri);
+                PhotoUtils.deletePhotoFile(tempCameraPath);
+                tempCameraPath = null;
+                if (resizedPath == null) {
+                    Toast.makeText(this, R.string.error_photo_save, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                replacePendingPhoto(resizedPath);
+            } else {
+                PhotoUtils.deletePhotoFile(tempCameraPath);
+                tempCameraPath = null;
+            }
+        });
 
         storage = new TaskStorage(this);
         allTasks.addAll(storage.loadTasks());
@@ -77,7 +124,50 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
         refreshList();
     }
 
+    private void replacePendingPhoto(String newPath) {
+        if (pendingPhotoPath != null && !pendingPhotoPath.equals(newPath)) {
+            PhotoUtils.deletePhotoFile(pendingPhotoPath);
+        }
+        pendingPhotoPath = newPath;
+        updateActivePhotoPreview();
+    }
+
+    private void updateActivePhotoPreview() {
+        if (activePreviewContainer == null || activePreviewImage == null) {
+            return;
+        }
+        if (pendingPhotoPath != null) {
+            Bitmap bmp = PhotoUtils.loadBitmapFromPath(pendingPhotoPath, 720);
+            if (bmp != null) {
+                activePreviewImage.setImageBitmap(bmp);
+                activePreviewContainer.setVisibility(View.VISIBLE);
+                return;
+            }
+        }
+        activePreviewImage.setImageDrawable(null);
+        activePreviewContainer.setVisibility(View.GONE);
+    }
+
+    private void launchCamera() {
+        File photoFile = PhotoUtils.createTempPhotoFile(this);
+        tempCameraPath = photoFile.getAbsolutePath();
+        Uri photoUri = FileProvider.getUriForFile(
+                this,
+                getPackageName() + ".fileprovider",
+                photoFile
+        );
+        try {
+            cameraLauncher.launch(photoUri);
+        } catch (ActivityNotFoundException e) {
+            PhotoUtils.deletePhotoFile(tempCameraPath);
+            tempCameraPath = null;
+            Toast.makeText(this, R.string.error_no_camera, Toast.LENGTH_SHORT).show();
+        }
+    }
+
     private void showAddTaskDialog() {
+        pendingPhotoPath = null;
+
         View dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_add_task, null);
         TextInputLayout tilTaskTitle = dialogView.findViewById(R.id.tilTaskTitle);
         TextInputEditText etTaskTitle = dialogView.findViewById(R.id.etTaskTitle);
@@ -86,8 +176,15 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
         MaterialButton btnQuickWeek = dialogView.findViewById(R.id.btnQuickWeek);
         MaterialButton btnPickDate = dialogView.findViewById(R.id.btnPickDate);
         TextView tvDateError = dialogView.findViewById(R.id.tvDateError);
+        MaterialButton btnPickGallery = dialogView.findViewById(R.id.btnPickGallery);
+        MaterialButton btnTakePhoto = dialogView.findViewById(R.id.btnTakePhoto);
+        MaterialButton btnRemovePhoto = dialogView.findViewById(R.id.btnRemovePhoto);
+
+        activePreviewContainer = dialogView.findViewById(R.id.photoPreviewContainer);
+        activePreviewImage = dialogView.findViewById(R.id.ivPhotoPreview);
 
         final Long[] selectedDueMillis = new Long[]{null};
+        final boolean[] savedSuccessfully = new boolean[]{false};
 
         Runnable updateDateButton = () -> {
             if (selectedDueMillis[0] != null) {
@@ -134,12 +231,25 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
             picker.show();
         });
 
+        btnPickGallery.setOnClickListener(v -> galleryLauncher.launch("image/*"));
+        btnTakePhoto.setOnClickListener(v -> launchCamera());
+        btnRemovePhoto.setOnClickListener(v -> replacePendingPhoto(null));
+
         AlertDialog dialog = new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.dialog_title)
                 .setView(dialogView)
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.save, null)
                 .create();
+
+        dialog.setOnDismissListener(d -> {
+            if (!savedSuccessfully[0] && pendingPhotoPath != null) {
+                PhotoUtils.deletePhotoFile(pendingPhotoPath);
+            }
+            pendingPhotoPath = null;
+            activePreviewImage = null;
+            activePreviewContainer = null;
+        });
 
         dialog.setOnShowListener(d -> {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
@@ -169,8 +279,10 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
                         title,
                         selectedDueMillis[0],
                         System.currentTimeMillis(),
-                        false
+                        false,
+                        pendingPhotoPath
                 );
+                savedSuccessfully[0] = true;
                 allTasks.add(newTask);
                 storage.saveTasks(allTasks);
                 refreshList();
@@ -196,11 +308,38 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
                 .setMessage(getString(R.string.delete_confirm_msg) + "\n\n\"" + task.title + "\"")
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.delete, (dialog, which) -> {
+                    if (task.hasPhoto()) {
+                        PhotoUtils.deletePhotoFile(task.photoPath);
+                    }
                     allTasks.remove(task);
                     storage.saveTasks(allTasks);
                     refreshList();
                     Toast.makeText(this, R.string.task_deleted, Toast.LENGTH_SHORT).show();
                 })
+                .show();
+    }
+
+    @Override
+    public void onPhotoClicked(TaskItem task) {
+        Bitmap bmp = PhotoUtils.loadBitmapFromPath(task.photoPath, 1280);
+        if (bmp == null) {
+            return;
+        }
+        ImageView fullView = new ImageView(this);
+        fullView.setAdjustViewBounds(true);
+        fullView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        fullView.setImageBitmap(bmp);
+        int pad = (int) (12 * getResources().getDisplayMetrics().density);
+        fullView.setPadding(pad, pad, pad, pad);
+        fullView.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(task.title)
+                .setView(fullView)
+                .setPositiveButton(R.string.close, null)
                 .show();
     }
 

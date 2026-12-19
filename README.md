@@ -5,6 +5,7 @@ Aplicación Android sencilla para apuntar tareas pendientes con fecha límite (p
 ## Características
 
 - **Añadir tarea pendiente**: diálogo rápido desde el botón `+ Nueva tarea` para escribir qué quieres apuntar y elegir el plazo.
+- **Fotos opcionales**: adjunta una foto desde la **Galería** o haciendo una con la **Cámara**, con miniatura en el listado y visor ampliado al tocarla.
 - **Selección de plazo**: accesos rápidos (**Hoy**, **Mañana**, **+7 días**) o calendario completo (`DatePickerDialog`).
 - **Guardado con fecha**: cada tarea almacena de forma persistente en el dispositivo (`SharedPreferences` + JSON) su fecha de creación y su plazo.
 - **Listado organizado**: las tareas pendientes aparecen primero ordenadas por el plazo más cercano, con indicadores de estado (**Vencida**, **Vence hoy**, **Vence mañana**, **En X días**, **Completada**).

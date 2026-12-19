@@ -74,6 +74,25 @@
                 android:layout_marginTop="5dp"
                 android:textColor="@color/text_secondary"
                 android:textSize="11sp" />
+
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardTaskPhoto"
+                android:layout_width="112dp"
+                android:layout_height="84dp"
+                android:layout_marginTop="10dp"
+                android:visibility="gone"
+                app:cardCornerRadius="10dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/divider"
+                app:strokeWidth="1dp">
+
+                <ImageView
+                    android:id="@+id/ivTaskPhoto"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="@string/photo_preview"
+                    android:scaleType="centerCrop" />
+            </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
 
         <ImageButton

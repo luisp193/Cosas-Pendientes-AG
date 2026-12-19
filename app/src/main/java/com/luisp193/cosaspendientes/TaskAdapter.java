@@ -1,5 +1,6 @@
 package com.luisp193.cosaspendientes;
 
+import android.graphics.Bitmap;
 import android.graphics.Paint;
 import android.graphics.drawable.GradientDrawable;
 import android.view.LayoutInflater;
@@ -7,6 +8,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CheckBox;
 import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -26,6 +28,7 @@ public class TaskAdapter extends RecyclerView.Adapter<TaskAdapter.TaskViewHolder
     public interface OnTaskActionListener {
         void onToggleCompleted(TaskItem task, boolean completed);
         void onDeleteRequested(TaskItem task);
+        void onPhotoClicked(TaskItem task);
     }
 
     private final List<TaskItem> items = new ArrayList<>();
@@ -67,6 +70,8 @@ public class TaskAdapter extends RecyclerView.Adapter<TaskAdapter.TaskViewHolder
         private final TextView tvDeadlineBadge;
         private final TextView tvStatusHint;
         private final TextView tvCreatedDate;
+        private final View cardTaskPhoto;
+        private final ImageView ivTaskPhoto;
         private final ImageButton btnDelete;
 
         TaskViewHolder(@NonNull View itemView) {
@@ -76,6 +81,8 @@ public class TaskAdapter extends RecyclerView.Adapter<TaskAdapter.TaskViewHolder
             tvDeadlineBadge = itemView.findViewById(R.id.tvDeadlineBadge);
             tvStatusHint = itemView.findViewById(R.id.tvStatusHint);
             tvCreatedDate = itemView.findViewById(R.id.tvCreatedDate);
+            cardTaskPhoto = itemView.findViewById(R.id.cardTaskPhoto);
+            ivTaskPhoto = itemView.findViewById(R.id.ivTaskPhoto);
             btnDelete = itemView.findViewById(R.id.btnDelete);
         }
 
@@ -94,6 +101,22 @@ public class TaskAdapter extends RecyclerView.Adapter<TaskAdapter.TaskViewHolder
 
             tvDeadlineBadge.setText("Plazo: " + deadlineFormat.format(new Date(task.dueDateMillis)));
             tvCreatedDate.setText("Guardada el " + createdFormat.format(new Date(task.createdAtMillis)));
+
+            if (task.hasPhoto()) {
+                Bitmap thumb = PhotoUtils.loadBitmapFromPath(task.photoPath, 360);
+                if (thumb != null) {
+                    ivTaskPhoto.setImageBitmap(thumb);
+                    cardTaskPhoto.setVisibility(View.VISIBLE);
+                    cardTaskPhoto.setOnClickListener(v -> listener.onPhotoClicked(task));
+                } else {
+                    cardTaskPhoto.setVisibility(View.GONE);
+                    cardTaskPhoto.setOnClickListener(null);
+                }
+            } else {
+                ivTaskPhoto.setImageDrawable(null);
+                cardTaskPhoto.setVisibility(View.GONE);
+                cardTaskPhoto.setOnClickListener(null);
+            }
 
             applyStatusStyle(task);
 
