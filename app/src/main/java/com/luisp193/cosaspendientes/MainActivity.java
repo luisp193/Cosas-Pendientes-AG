@@ -4,6 +4,7 @@ import android.app.DatePickerDialog;
 import android.content.ActivityNotFoundException;
 import android.graphics.Bitmap;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -17,6 +18,9 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -24,6 +28,7 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton;
+import com.google.android.material.switchmaterial.SwitchMaterial;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 
@@ -52,8 +57,9 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
 
     private final SimpleDateFormat displayDateFormat = new SimpleDateFormat("dd/MM/yyyy", new Locale("es", "ES"));
 
-    // State for the active "add task" dialog photo picker
+    // State for the active "add task" dialog photo / S Pen note attachment
     private String pendingPhotoPath = null;
+    private boolean pendingIsHandwritten = false;
     private String tempCameraPath = null;
     private ImageView activePreviewImage = null;
     private View activePreviewContainer = null;
@@ -75,7 +81,7 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
                 Toast.makeText(this, R.string.error_photo_save, Toast.LENGTH_SHORT).show();
                 return;
             }
-            replacePendingPhoto(savedPath);
+            replacePendingPhoto(savedPath, false);
         });
 
         cameraLauncher = registerForActivityResult(new ActivityResultContracts.TakePicture(), success -> {
@@ -88,7 +94,7 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
                     Toast.makeText(this, R.string.error_photo_save, Toast.LENGTH_SHORT).show();
                     return;
                 }
-                replacePendingPhoto(resizedPath);
+                replacePendingPhoto(resizedPath, false);
             } else {
                 PhotoUtils.deletePhotoFile(tempCameraPath);
                 tempCameraPath = null;
@@ -98,11 +104,15 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
         storage = new TaskStorage(this);
         allTasks.addAll(storage.loadTasks());
 
+        View headerLayout = findViewById(R.id.headerLayout);
         tvSummary = findViewById(R.id.tvSummary);
         emptyState = findViewById(R.id.emptyState);
         recyclerTasks = findViewById(R.id.recyclerTasks);
         ChipGroup chipGroup = findViewById(R.id.chipGroupFilter);
         ExtendedFloatingActionButton fabAdd = findViewById(R.id.fabAdd);
+
+        // Respect Android system bars (status bar & 3-button / gesture navigation bar)
+        applySystemBarInsets(headerLayout, recyclerTasks, fabAdd);
 
         adapter = new TaskAdapter(this);
         recyclerTasks.setLayoutManager(new LinearLayoutManager(this));
@@ -124,11 +134,47 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
         refreshList();
     }
 
-    private void replacePendingPhoto(String newPath) {
+    private void applySystemBarInsets(View headerLayout, RecyclerView list, View fab) {
+        final int baseHeaderTop = headerLayout.getPaddingTop();
+        final int baseListBottom = list.getPaddingBottom();
+        final ViewGroup.MarginLayoutParams fabParams = (ViewGroup.MarginLayoutParams) fab.getLayoutParams();
+        final int baseFabBottom = fabParams.bottomMargin;
+        final int baseFabEnd = fabParams.getMarginEnd();
+
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content), (v, windowInsets) -> {
+            Insets bars = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
+            );
+
+            headerLayout.setPadding(
+                    headerLayout.getPaddingLeft(),
+                    baseHeaderTop + bars.top,
+                    headerLayout.getPaddingRight(),
+                    headerLayout.getPaddingBottom()
+            );
+
+            list.setPadding(
+                    list.getPaddingLeft(),
+                    list.getPaddingTop(),
+                    list.getPaddingRight(),
+                    baseListBottom + bars.bottom
+            );
+
+            ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) fab.getLayoutParams();
+            lp.bottomMargin = baseFabBottom + bars.bottom;
+            lp.setMarginEnd(baseFabEnd + bars.right);
+            fab.setLayoutParams(lp);
+
+            return windowInsets;
+        });
+    }
+
+    private void replacePendingPhoto(String newPath, boolean isHandwritten) {
         if (pendingPhotoPath != null && !pendingPhotoPath.equals(newPath)) {
             PhotoUtils.deletePhotoFile(pendingPhotoPath);
         }
         pendingPhotoPath = newPath;
+        pendingIsHandwritten = (newPath != null) && isHandwritten;
         updateActivePhotoPreview();
     }
 
@@ -165,12 +211,58 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
         }
     }
 
+    private void showHandwritingDialog() {
+        View view = LayoutInflater.from(this).inflate(R.layout.dialog_handwriting, null);
+        HandwritingView handwritingView = view.findViewById(R.id.handwritingView);
+        SwitchMaterial switchStylusOnly = view.findViewById(R.id.switchStylusOnly);
+        MaterialButton btnUndo = view.findViewById(R.id.btnUndoStroke);
+        MaterialButton btnClear = view.findViewById(R.id.btnClearCanvas);
+
+        switchStylusOnly.setOnCheckedChangeListener((buttonView, isChecked) ->
+                handwritingView.setStylusOnly(isChecked));
+        btnUndo.setOnClickListener(v -> handwritingView.undo());
+        btnClear.setOnClickListener(v -> handwritingView.clear());
+
+        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.spen_dialog_title)
+                .setView(view)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.spen_use_note, null)
+                .create();
+
+        dialog.setOnShowListener(d ->
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                    if (!handwritingView.hasContent()) {
+                        Toast.makeText(this, R.string.spen_empty, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    Bitmap bitmap = handwritingView.exportToBitmap();
+                    String savedPath = PhotoUtils.saveBitmap(this, bitmap);
+                    if (savedPath == null) {
+                        Toast.makeText(this, R.string.error_photo_save, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    replacePendingPhoto(savedPath, true);
+                    dialog.dismiss();
+                })
+        );
+
+        dialog.show();
+    }
+
     private void showAddTaskDialog() {
         pendingPhotoPath = null;
+        pendingIsHandwritten = false;
 
         View dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_add_task, null);
         TextInputLayout tilTaskTitle = dialogView.findViewById(R.id.tilTaskTitle);
         TextInputEditText etTaskTitle = dialogView.findViewById(R.id.etTaskTitle);
+
+        // Enable native Android Stylus Handwriting-to-Text for S Pen on Android 14+ (S25 Ultra)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            etTaskTitle.setAutoHandwritingEnabled(true);
+        }
+
         MaterialButton btnQuickToday = dialogView.findViewById(R.id.btnQuickToday);
         MaterialButton btnQuickTomorrow = dialogView.findViewById(R.id.btnQuickTomorrow);
         MaterialButton btnQuickWeek = dialogView.findViewById(R.id.btnQuickWeek);
@@ -178,6 +270,7 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
         TextView tvDateError = dialogView.findViewById(R.id.tvDateError);
         MaterialButton btnPickGallery = dialogView.findViewById(R.id.btnPickGallery);
         MaterialButton btnTakePhoto = dialogView.findViewById(R.id.btnTakePhoto);
+        MaterialButton btnWriteSPen = dialogView.findViewById(R.id.btnWriteSPen);
         MaterialButton btnRemovePhoto = dialogView.findViewById(R.id.btnRemovePhoto);
 
         activePreviewContainer = dialogView.findViewById(R.id.photoPreviewContainer);
@@ -233,7 +326,8 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
 
         btnPickGallery.setOnClickListener(v -> galleryLauncher.launch("image/*"));
         btnTakePhoto.setOnClickListener(v -> launchCamera());
-        btnRemovePhoto.setOnClickListener(v -> replacePendingPhoto(null));
+        btnWriteSPen.setOnClickListener(v -> showHandwritingDialog());
+        btnRemovePhoto.setOnClickListener(v -> replacePendingPhoto(null, false));
 
         AlertDialog dialog = new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.dialog_title)
@@ -247,6 +341,7 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
                 PhotoUtils.deletePhotoFile(pendingPhotoPath);
             }
             pendingPhotoPath = null;
+            pendingIsHandwritten = false;
             activePreviewImage = null;
             activePreviewContainer = null;
         });
@@ -256,9 +351,17 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
                 String title = etTaskTitle.getText() == null ? "" : etTaskTitle.getText().toString().trim();
                 boolean valid = true;
 
+                // Allow saving without typing if an S Pen note or photo is attached
                 if (title.isEmpty()) {
-                    tilTaskTitle.setError(getString(R.string.error_empty_task));
-                    valid = false;
+                    if (pendingPhotoPath != null) {
+                        title = getString(pendingIsHandwritten
+                                ? R.string.default_handwritten_title
+                                : R.string.default_photo_title);
+                        tilTaskTitle.setError(null);
+                    } else {
+                        tilTaskTitle.setError(getString(R.string.error_empty_task));
+                        valid = false;
+                    }
                 } else {
                     tilTaskTitle.setError(null);
                 }

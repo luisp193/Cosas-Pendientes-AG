@@ -24,7 +24,6 @@
     <string name="quick_today">Hoy</string>
     <string name="quick_tomorrow">Mañana</string>
     <string name="quick_week">+7 días</string>
-    <string name="label_photo">Foto (opcional)</string>
     <string name="pick_gallery">Galería</string>
     <string name="take_photo">Cámara</string>
     <string name="remove_photo">Quitar foto</string>
@@ -32,4 +31,15 @@
     <string name="close">Cerrar</string>
     <string name="error_photo_save">No se pudo guardar la foto.</string>
     <string name="error_no_camera">No se encontró una cámara disponible.</string>
+    <string name="label_photo">Foto o nota con S Pen (opcional)</string>
+    <string name="write_spen">Escribir con S Pen</string>
+    <string name="spen_dialog_title">Escribir nota con S Pen</string>
+    <string name="spen_hint">Escribe a mano con tu S Pen (sensible a presión). También puedes escribir directamente sobre el campo de texto para convertir tu letra a texto.</string>
+    <string name="spen_only_mode">Solo S Pen</string>
+    <string name="spen_undo">Deshacer</string>
+    <string name="spen_clear">Borrar</string>
+    <string name="spen_empty">Escribe algo antes de guardar la nota.</string>
+    <string name="spen_use_note">Adjuntar</string>
+    <string name="default_handwritten_title">Nota manuscrita</string>
+    <string name="default_photo_title">Tarea con foto</string>
 </resources>

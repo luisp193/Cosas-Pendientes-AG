@@ -6,12 +6,13 @@ Aplicación Android sencilla para apuntar tareas pendientes con fecha límite (p
 
 | Versión | Archivo | Novedades |
 | --- | --- | --- |
-| **V2** (`1.1.0`) — Actual | [CosasPendientes_V2.apk](https://github.com/luisp193/Cosas-Pendientes-AG/raw/main/releases/CosasPendientes_V2.apk) | Fotos opcionales desde Galería o Cámara, miniatura y visor ampliado |
+| **V3** (`1.2.0`) — Actual | [CosasPendientes_V3.apk](https://github.com/luisp193/Cosas-Pendientes-AG/raw/main/releases/CosasPendientes_V3.apk) | Botón `+ Nueva tarea` ajustado sobre la barra de botones de Android y soporte para **S Pen** (escritura a texto y lienzo manuscrito) |
+| **V2** (`1.1.0`) | [CosasPendientes_V2.apk](https://github.com/luisp193/Cosas-Pendientes-AG/raw/main/releases/CosasPendientes_V2.apk) | Fotos opcionales desde Galería o Cámara, miniatura y visor ampliado |
 | **V1** (`1.0.0`) | [CosasPendientes_V1.apk](https://github.com/luisp193/Cosas-Pendientes-AG/raw/main/releases/CosasPendientes_V1.apk) | Versión inicial con tareas, plazos, guardado con fecha y listado |
 
 ### Cómo instalarla en Android
 
-1. Descarga el archivo `.apk` más reciente (`CosasPendientes_V2.apk`) desde tu móvil.
+1. Descarga el archivo `.apk` más reciente (`CosasPendientes_V3.apk`) desde tu móvil.
 2. Ábrelo desde las notificaciones o el gestor de archivos.
 3. Si Android lo solicita, permite instalar aplicaciones de orígenes desconocidos para tu navegador o gestor de archivos.
 4. Para actualizar desde una versión anterior, instala la nueva APK encima sin desinstalar la app para conservar tus tareas guardadas.

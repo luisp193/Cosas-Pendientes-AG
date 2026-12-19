@@ -36,6 +36,13 @@ public final class PhotoUtils {
         if (bitmap == null) {
             return null;
         }
+        return saveBitmap(context, bitmap);
+    }
+
+    public static String saveBitmap(Context context, Bitmap bitmap) {
+        if (bitmap == null) {
+            return null;
+        }
         File outFile = createTempPhotoFile(context);
         try (FileOutputStream fos = new FileOutputStream(outFile)) {
             bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, fos);
