@@ -42,4 +42,9 @@
     <string name="spen_use_note">Adjuntar</string>
     <string name="default_handwritten_title">Nota manuscrita</string>
     <string name="default_photo_title">Tarea con foto</string>
+    <string name="tool_pen">Boli</string>
+    <string name="tool_pencil">Lápiz</string>
+    <string name="tool_fountain">Pluma</string>
+    <string name="tool_brush">Pincel</string>
+    <string name="spen_color_label">Color:</string>
 </resources>

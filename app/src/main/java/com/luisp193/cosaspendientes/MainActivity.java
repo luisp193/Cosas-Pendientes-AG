@@ -3,6 +3,8 @@ package com.luisp193.cosaspendientes;
 import android.app.DatePickerDialog;
 import android.content.ActivityNotFoundException;
 import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -214,9 +216,66 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
     private void showHandwritingDialog() {
         View view = LayoutInflater.from(this).inflate(R.layout.dialog_handwriting, null);
         HandwritingView handwritingView = view.findViewById(R.id.handwritingView);
+        ChipGroup chipGroupTools = view.findViewById(R.id.chipGroupTools);
         SwitchMaterial switchStylusOnly = view.findViewById(R.id.switchStylusOnly);
         MaterialButton btnUndo = view.findViewById(R.id.btnUndoStroke);
         MaterialButton btnClear = view.findViewById(R.id.btnClearCanvas);
+
+        chipGroupTools.setOnCheckedStateChangeListener((group, checkedIds) -> {
+            if (checkedIds.contains(R.id.chipToolPencil)) {
+                handwritingView.setToolType(HandwritingView.ToolType.PENCIL);
+            } else if (checkedIds.contains(R.id.chipToolFountain)) {
+                handwritingView.setToolType(HandwritingView.ToolType.FOUNTAIN);
+            } else if (checkedIds.contains(R.id.chipToolBrush)) {
+                handwritingView.setToolType(HandwritingView.ToolType.BRUSH);
+            } else {
+                handwritingView.setToolType(HandwritingView.ToolType.PEN);
+            }
+        });
+
+        int[] swatchIds = new int[]{
+                R.id.colorBlack, R.id.colorBlue, R.id.colorRed,
+                R.id.colorGreen, R.id.colorOrange, R.id.colorPurple
+        };
+        int[] swatchColors = new int[]{
+                Color.parseColor("#0F172A"),
+                Color.parseColor("#2563EB"),
+                Color.parseColor("#DC2626"),
+                Color.parseColor("#059669"),
+                Color.parseColor("#EA580C"),
+                Color.parseColor("#7C3AED")
+        };
+        View[] swatchViews = new View[swatchIds.length];
+        for (int i = 0; i < swatchIds.length; i++) {
+            swatchViews[i] = view.findViewById(swatchIds[i]);
+        }
+
+        Runnable[] updateSwatches = new Runnable[1];
+        final int[] selectedColorIndex = new int[]{0};
+        updateSwatches[0] = () -> {
+            float density = getResources().getDisplayMetrics().density;
+            for (int i = 0; i < swatchViews.length; i++) {
+                GradientDrawable circle = new GradientDrawable();
+                circle.setShape(GradientDrawable.OVAL);
+                circle.setColor(swatchColors[i]);
+                if (i == selectedColorIndex[0]) {
+                    circle.setStroke((int) (3 * density), Color.parseColor("#93C5FD"));
+                } else {
+                    circle.setStroke((int) (1 * density), Color.parseColor("#CBD5E1"));
+                }
+                swatchViews[i].setBackground(circle);
+            }
+        };
+        updateSwatches[0].run();
+
+        for (int i = 0; i < swatchViews.length; i++) {
+            final int index = i;
+            swatchViews[i].setOnClickListener(v -> {
+                selectedColorIndex[0] = index;
+                handwritingView.setInkColor(swatchColors[index]);
+                updateSwatches[0].run();
+            });
+        }
 
         switchStylusOnly.setOnCheckedChangeListener((buttonView, isChecked) ->
                 handwritingView.setStylusOnly(isChecked));

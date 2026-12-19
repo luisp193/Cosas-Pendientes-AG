@@ -2,6 +2,7 @@ package com.luisp193.cosaspendientes;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -17,20 +18,32 @@ import java.util.List;
 
 /**
  * Custom canvas optimized for Samsung S Pen handwriting and sketching.
- * Supports smooth Bézier strokes, stylus pressure sensitivity, optional palm rejection,
+ * Supports four drawing tools (ballpoint pen, pencil, fountain pen, brush),
+ * basic ink colors, stylus pressure sensitivity, eraser tool, optional palm rejection,
  * undo, clear, and exporting to a crisp white-background Bitmap.
  */
 public class HandwritingView extends View {
+
+    public enum ToolType {
+        PEN,       // Boli
+        PENCIL,    // Lápiz
+        FOUNTAIN,  // Pluma
+        BRUSH      // Pincel
+    }
 
     private static class Stroke {
         final Path path;
         final float strokeWidth;
         final int color;
+        final int alpha;
+        final boolean softBrush;
 
-        Stroke(Path path, float strokeWidth, int color) {
+        Stroke(Path path, float strokeWidth, int color, int alpha, boolean softBrush) {
             this.path = path;
             this.strokeWidth = strokeWidth;
             this.color = color;
+            this.alpha = alpha;
+            this.softBrush = softBrush;
         }
     }
 
@@ -38,13 +51,14 @@ public class HandwritingView extends View {
     private Path currentPath;
     private float lastX;
     private float lastY;
-    private float currentStrokeWidth = 5f;
     private int inkColor = Color.parseColor("#0F172A");
+    private ToolType currentTool = ToolType.PEN;
     private boolean stylusOnly = false;
     private boolean activePointerIsStylus = false;
 
     private final Paint drawPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint guidePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private BlurMaskFilter brushFilter;
 
     public HandwritingView(Context context) {
         super(context);
@@ -62,6 +76,9 @@ public class HandwritingView extends View {
     }
 
     private void init() {
+        // Software layer ensures BlurMaskFilter for brush renders consistently across devices
+        setLayerType(LAYER_TYPE_SOFTWARE, null);
+
         drawPaint.setStyle(Paint.Style.STROKE);
         drawPaint.setStrokeJoin(Paint.Join.ROUND);
         drawPaint.setStrokeCap(Paint.Cap.ROUND);
@@ -69,6 +86,9 @@ public class HandwritingView extends View {
 
         guidePaint.setColor(Color.parseColor("#E2E8F0"));
         guidePaint.setStrokeWidth(2f);
+
+        float blurRadius = 1.6f * getResources().getDisplayMetrics().density;
+        brushFilter = new BlurMaskFilter(blurRadius, BlurMaskFilter.Blur.NORMAL);
     }
 
     public void setStylusOnly(boolean stylusOnly) {
@@ -77,6 +97,10 @@ public class HandwritingView extends View {
 
     public void setInkColor(int color) {
         this.inkColor = color;
+    }
+
+    public void setToolType(ToolType toolType) {
+        this.currentTool = toolType;
     }
 
     public boolean hasContent() {
@@ -125,9 +149,12 @@ public class HandwritingView extends View {
     private void renderStrokes(Canvas canvas) {
         for (Stroke stroke : strokes) {
             drawPaint.setColor(stroke.color);
+            drawPaint.setAlpha(stroke.alpha);
             drawPaint.setStrokeWidth(stroke.strokeWidth);
+            drawPaint.setMaskFilter(stroke.softBrush ? brushFilter : null);
             canvas.drawPath(stroke.path, drawPaint);
         }
+        drawPaint.setMaskFilter(null);
     }
 
     @Override
@@ -150,30 +177,49 @@ public class HandwritingView extends View {
         float x = event.getX();
         float y = event.getY();
         float density = getResources().getDisplayMetrics().density;
+        float pressure = isStylus ? Math.max(0.2f, Math.min(1.8f, event.getPressure())) : 0.7f;
 
-        // Pressure-sensitive stroke width for S Pen
-        float baseWidth = 2.6f * density;
+        float strokeWidth;
+        int alpha;
+        boolean softBrush = false;
+        int activeColor = inkColor;
+
         if (isEraser) {
-            currentStrokeWidth = 14f * density;
-        } else if (isStylus) {
-            float pressure = Math.max(0.25f, Math.min(1.6f, event.getPressure()));
-            currentStrokeWidth = baseWidth * (0.65f + pressure * 0.9f);
+            strokeWidth = 14f * density;
+            alpha = 255;
+            activeColor = Color.WHITE;
         } else {
-            currentStrokeWidth = baseWidth;
+            switch (currentTool) {
+                case PENCIL:
+                    strokeWidth = 1.6f * density * (0.75f + pressure * 0.45f);
+                    alpha = 165;
+                    break;
+                case FOUNTAIN:
+                    strokeWidth = 2.4f * density * (0.35f + pressure * 1.45f);
+                    alpha = 255;
+                    break;
+                case BRUSH:
+                    strokeWidth = 7.5f * density * (0.45f + pressure * 1.15f);
+                    alpha = 225;
+                    softBrush = true;
+                    break;
+                case PEN:
+                default:
+                    strokeWidth = 2.6f * density * (0.8f + pressure * 0.35f);
+                    alpha = 255;
+                    break;
+            }
         }
-
-        int activeColor = isEraser ? Color.WHITE : inkColor;
 
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 getParent().requestDisallowInterceptTouchEvent(true);
                 currentPath = new Path();
                 currentPath.moveTo(x, y);
-                // Ensure a quick tap draws a dot
                 currentPath.lineTo(x + 0.1f, y + 0.1f);
                 lastX = x;
                 lastY = y;
-                strokes.add(new Stroke(currentPath, currentStrokeWidth, activeColor));
+                strokes.add(new Stroke(currentPath, strokeWidth, activeColor, alpha, softBrush));
                 invalidate();
                 return true;
 
