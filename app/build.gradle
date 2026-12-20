@@ -14,9 +14,37 @@ android {
         versionName "1.10.0"
     }
 
+    // Firma fija (V12+): la misma clave en cualquier máquina y en GitHub Actions,
+    // para poder instalar encima sin desinstalar. No cambiar la clave.
+    // La clave NO está en git: en local, app/firma/ (cosaspendientes.jks + firma.properties);
+    // en GitHub Actions, los secretos FIRMA_JKS_BASE64 y FIRMA_PASSWORD.
+    // Sin clave, se firma con la clave debug de la máquina (no instala encima).
+    def firmaJks = file('firma/cosaspendientes.jks')
+    def firmaProps = new Properties()
+    def firmaPropsFile = file('firma/firma.properties')
+    if (firmaPropsFile.exists()) firmaPropsFile.withInputStream { firmaProps.load(it) }
+    def firmaPassword = System.getenv('FIRMA_PASSWORD') ?: firmaProps.getProperty('storePassword')
+    def hayFirma = firmaJks.exists() && firmaPassword
+
+    signingConfigs {
+        fija {
+            if (hayFirma) {
+                storeFile firmaJks
+                storeType 'pkcs12'
+                storePassword firmaPassword
+                keyAlias 'cosaspendientes'
+                keyPassword firmaPassword
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            if (hayFirma) signingConfig signingConfigs.fija
+        }
         release {
             minifyEnabled false
+            if (hayFirma) signingConfig signingConfigs.fija
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

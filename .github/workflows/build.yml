@@ -1,0 +1,83 @@
+name: Compilar APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
+      - name: Clave de firma (secretos del repo)
+        env:
+          FIRMA_JKS_BASE64: ${{ secrets.FIRMA_JKS_BASE64 }}
+        run: |
+          if [ -z "$FIRMA_JKS_BASE64" ]; then
+            echo "::error::Falta el secreto FIRMA_JKS_BASE64 (y FIRMA_PASSWORD). Sin la firma fija el APK no se instala encima."
+            exit 1
+          fi
+          mkdir -p app/firma
+          echo "$FIRMA_JKS_BASE64" | base64 -d > app/firma/cosaspendientes.jks
+
+      - name: Compilar
+        env:
+          FIRMA_PASSWORD: ${{ secrets.FIRMA_PASSWORD }}
+        run: gradle --no-daemon assembleDebug --stacktrace
+
+      - name: Versión
+        id: ver
+        run: |
+          N=$(grep -oP 'versionCode\s+\K[0-9]+' app/build.gradle)
+          NAME="CosasPendientes_V$N"
+          cp "app/build/outputs/apk/debug/$NAME.apk" .
+          echo "n=$N" >> "$GITHUB_OUTPUT"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          if [ -f "releases/$NAME.apk" ]; then echo "nueva=no" >> "$GITHUB_OUTPUT"; else echo "nueva=si" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.ver.outputs.name }}
+          path: ${{ steps.ver.outputs.name }}.apk
+
+      # Solo si la versión es nueva (no existe aún en releases/): se guarda el APK
+      # en releases/ y se publica una release de GitHub. Las versiones ya publicadas
+      # no se tocan.
+      - name: Guardar APK en releases/
+        if: steps.ver.outputs.nueva == 'si' && github.ref == 'refs/heads/main'
+        env:
+          NAME: ${{ steps.ver.outputs.name }}
+        run: |
+          cp "$NAME.apk" "releases/$NAME.apk"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "releases/$NAME.apk"
+          git commit -m "build: añadir releases/$NAME.apk [skip ci]"
+          git pull --rebase origin main
+          git push origin HEAD:main
+
+      - name: Publicar release
+        if: steps.ver.outputs.nueva == 'si' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          N: ${{ steps.ver.outputs.n }}
+          NAME: ${{ steps.ver.outputs.name }}
+        run: |
+          gh release create "V$N" "$NAME.apk" \
+            --title "Cosas Pendientes V$N" \
+            --notes "APK compilado automáticamente desde main (commit ${GITHUB_SHA::7})." \
+            --latest
