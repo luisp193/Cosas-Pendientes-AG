@@ -71,7 +71,11 @@ public final class CalendarSyncHelper {
         if (eventId > 0L) {
             try {
                 Uri updateUri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId);
-                int rows = cr.update(updateUri, values, null, null);
+                // Solo eventos creados por la app (p. ej. tras importar una copia en otro móvil,
+                // el id podría ser de un evento ajeno).
+                int rows = cr.update(updateUri, values,
+                        CalendarContract.Events.DESCRIPTION + " LIKE ?",
+                        new String[]{"Tarea de Cosas Pendientes.%"});
                 updated = (rows > 0);
             } catch (Exception ignored) {
                 updated = false;

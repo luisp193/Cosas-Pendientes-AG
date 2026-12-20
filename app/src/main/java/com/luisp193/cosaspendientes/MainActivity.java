@@ -21,6 +21,7 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
+import android.widget.PopupMenu;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
@@ -94,6 +95,8 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
     private ActivityResultLauncher<String> galleryLauncher;
     private ActivityResultLauncher<Uri> cameraLauncher;
     private ActivityResultLauncher<String[]> permissionsLauncher;
+    private ActivityResultLauncher<String> exportLauncher;
+    private ActivityResultLauncher<String[]> importLauncher;
     private boolean sendTestAlertAfterPermission = false;
 
     @Override
@@ -158,6 +161,13 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
             }
         });
 
+        exportLauncher = registerForActivityResult(
+                new ActivityResultContracts.CreateDocument("application/zip"),
+                uri -> { if (uri != null) exportBackup(uri); });
+        importLauncher = registerForActivityResult(
+                new ActivityResultContracts.OpenDocument(),
+                uri -> { if (uri != null) importBackup(uri); });
+
         storage = new TaskStorage(this);
         allTasks.addAll(storage.loadTasks());
 
@@ -177,6 +187,8 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
         recyclerTasks = findViewById(R.id.recyclerTasks);
         View fabAdd = findViewById(R.id.fabAdd);
         ImageButton btnTestAlert = findViewById(R.id.btnTestAlert);
+        ImageButton btnBackup = findViewById(R.id.btnBackup);
+        btnBackup.setOnClickListener(this::showBackupMenu);
 
         applySystemBarInsets(headerLayout, recyclerTasks, fabAdd);
 
@@ -239,6 +251,78 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
             syncUnsyncedPendingTasksToCalendar();
             ReminderScheduler.rescheduleAll(this);
         }
+    }
+
+    // --- Copia de seguridad (exportar / importar .zip) ---
+
+    private void showBackupMenu(View anchor) {
+        PopupMenu menu = new PopupMenu(this, anchor);
+        menu.getMenu().add(0, 1, 0, R.string.backup_export);
+        menu.getMenu().add(0, 2, 1, R.string.backup_import);
+        menu.setOnMenuItemClickListener(item -> {
+            if (item.getItemId() == 1) {
+                if (allTasks.isEmpty()) {
+                    Toast.makeText(this, R.string.backup_empty, Toast.LENGTH_SHORT).show();
+                } else {
+                    String stamp = new SimpleDateFormat("yyyy-MM-dd_HHmm", Locale.US).format(new Date());
+                    exportLauncher.launch("CosasPendientes_" + stamp + ".zip");
+                }
+            } else {
+                importLauncher.launch(new String[]{"application/zip", "application/octet-stream", "*/*"});
+            }
+            return true;
+        });
+        menu.show();
+    }
+
+    private void exportBackup(Uri uri) {
+        Toast.makeText(this, R.string.backup_exporting, Toast.LENGTH_SHORT).show();
+        final List<TaskItem> snapshot = new ArrayList<>(allTasks);
+        new Thread(() -> {
+            boolean ok;
+            try {
+                BackupUtils.exportTo(this, snapshot, uri);
+                ok = true;
+            } catch (Exception e) {
+                ok = false;
+            }
+            final boolean success = ok;
+            runOnUiThread(() -> Toast.makeText(this,
+                    success ? getString(R.string.backup_export_ok, snapshot.size())
+                            : getString(R.string.backup_export_error),
+                    Toast.LENGTH_LONG).show());
+        }).start();
+    }
+
+    private void importBackup(Uri uri) {
+        Toast.makeText(this, R.string.backup_importing, Toast.LENGTH_SHORT).show();
+        final List<TaskItem> snapshot = new ArrayList<>(allTasks);
+        new Thread(() -> {
+            BackupUtils.ImportResult result;
+            try {
+                result = BackupUtils.importFrom(this, uri, snapshot);
+            } catch (Exception e) {
+                result = null;
+            }
+            final BackupUtils.ImportResult r = result;
+            runOnUiThread(() -> {
+                if (r == null) {
+                    Toast.makeText(this, R.string.backup_import_error, Toast.LENGTH_LONG).show();
+                    return;
+                }
+                for (TaskItem task : r.added) {
+                    if (task.reminderEnabled && !task.completed) {
+                        task.calendarEventId = CalendarSyncHelper.upsertTaskEvent(this, task);
+                        ReminderScheduler.scheduleForTask(this, task);
+                    }
+                }
+                allTasks.addAll(r.added);
+                storage.saveTasks(allTasks);
+                refreshList();
+                Toast.makeText(this, getString(R.string.backup_import_ok, r.added.size(), r.skipped),
+                        Toast.LENGTH_LONG).show();
+            });
+        }).start();
     }
 
     private boolean hasAllAlertPermissions() {

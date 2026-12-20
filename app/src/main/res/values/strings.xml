@@ -87,4 +87,16 @@
     <string name="spen_scroll_hint">Arrastra la barra lateral derecha con el S Pen, pulsa ✋ Mover o ↓ Bajar</string>
     <string name="spen_page_extended">Se añadió más espacio abajo</string>
     <string name="spen_page_max">Tamaño máximo de hoja alcanzado</string>
+
+    <!-- Copia de seguridad (V12) -->
+    <string name="backup_desc">Copia de seguridad: exportar o importar tareas</string>
+    <string name="backup_export">Exportar copia (.zip)</string>
+    <string name="backup_import">Importar copia</string>
+    <string name="backup_exporting">Exportando tareas…</string>
+    <string name="backup_importing">Importando tareas…</string>
+    <string name="backup_export_ok">Copia guardada: %1$d tareas</string>
+    <string name="backup_export_error">No se pudo guardar la copia</string>
+    <string name="backup_import_ok">Importadas %1$d tareas (%2$d ya estaban)</string>
+    <string name="backup_import_error">No se pudo importar: ¿es una copia de Cosas Pendientes?</string>
+    <string name="backup_empty">No hay tareas que exportar</string>
 </resources>

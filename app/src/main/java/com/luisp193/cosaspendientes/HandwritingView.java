@@ -28,7 +28,8 @@ import java.util.List;
  * High-fidelity S Pen handwriting canvas with native built-in vertical page scrolling (no ScrollView
  * touch-interception conflicts inside dialogs) and four clearly distinct writing instruments:
  * - PEN (Boli): crisp, uniform monoline ballpoint ink.
- * - PENCIL (Lápiz): tight, clean HB/2B graphite ribbon masked by ultra-fine notebook paper grain.
+ * - PENCIL (Lápiz): clean graphite ribbon masked by fine paper grain; the tone changes inside the
+ *   stroke with pressure (darker) and speed (lighter), split into PENCIL_BANDS intensity bands.
  * - FOUNTAIN (Pluma estilo Montblanc): ~28° oblique/stub calligraphy nib with liquid ink shading.
  * - BRUSH (Pincel): 9-bristle expressive painterly brush.
  *
@@ -129,11 +130,10 @@ public class HandwritingView extends View {
     private final RectF thumbRect = new RectF();
 
     // Seamless 256x256 ultra-fine notebook paper-tooth BitmapShaders
-    private Bitmap pencilCoreToothBmp;
-    private Bitmap pencilEdgeToothBmp;
-    private Bitmap pencilShadeToothBmp;
-    private BitmapShader pencilCoreShader;
-    private BitmapShader pencilEdgeShader;
+    // Lápiz por bandas de intensidad (V12): cada banda tiene su opacidad y su grano de papel.
+    private static final int PENCIL_BANDS = 6;
+    private final BitmapShader[] pencilCoreShaders = new BitmapShader[PENCIL_BANDS];
+    private final BitmapShader[] pencilEdgeShaders = new BitmapShader[PENCIL_BANDS];
     private BitmapShader pencilShadeShader;
 
     private final Paint guidePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -150,17 +150,41 @@ public class HandwritingView extends View {
 
     private final Path quadPath = new Path();
 
-    private final Path activePencilEdgePath = new Path();
-    private final Path activePencilCorePath = new Path();
-    private final Path activePencilHeavyPath = new Path();
-    private final Path activePencilShadePath = new Path();
-    private float activePencilPressureSum = 0f;
-    private int activePencilSampleCount = 0;
+    /**
+     * Trazo de lápiz partido en bandas de intensidad: cada tramo va a la banda que toca
+     * según la presión y la velocidad, así el tono cambia dentro del mismo trazo.
+     */
+    private static final class PencilPaths {
+        final Path[] edge = new Path[PENCIL_BANDS];
+        final Path[] core = new Path[PENCIL_BANDS];
+        final Path heavy = new Path();
+        final Path shade = new Path();
+        float pressureSum = 0f;
+        int sampleCount = 0;
+        int lastBand = -1;
 
-    private final Path replayEdgePath = new Path();
-    private final Path replayCorePath = new Path();
-    private final Path replayHeavyPath = new Path();
-    private final Path replayShadePath = new Path();
+        PencilPaths() {
+            for (int i = 0; i < PENCIL_BANDS; i++) {
+                edge[i] = new Path();
+                core[i] = new Path();
+            }
+        }
+
+        void reset() {
+            for (int i = 0; i < PENCIL_BANDS; i++) {
+                edge[i].reset();
+                core[i].reset();
+            }
+            heavy.reset();
+            shade.reset();
+            pressureSum = 0f;
+            sampleCount = 0;
+            lastBand = -1;
+        }
+    }
+
+    private final PencilPaths activePencil = new PencilPaths();
+    private final PencilPaths replayPencil = new PencilPaths();
 
     private float density = 1f;
     private float lastRawX;
@@ -209,15 +233,7 @@ public class HandwritingView extends View {
         pencilFillPaint.setColor(Color.WHITE);
         pencilFillPaint.setAlpha(255);
 
-        activePencilEdgePath.setFillType(Path.FillType.WINDING);
-        activePencilCorePath.setFillType(Path.FillType.WINDING);
-        activePencilHeavyPath.setFillType(Path.FillType.WINDING);
-        activePencilShadePath.setFillType(Path.FillType.WINDING);
 
-        replayEdgePath.setFillType(Path.FillType.WINDING);
-        replayCorePath.setFillType(Path.FillType.WINDING);
-        replayHeavyPath.setFillType(Path.FillType.WINDING);
-        replayShadePath.setFillType(Path.FillType.WINDING);
 
         brushWashPaint.setStyle(Paint.Style.STROKE);
         brushWashPaint.setStrokeCap(Paint.Cap.ROUND);
@@ -247,13 +263,19 @@ public class HandwritingView extends View {
     private void initPaperToothShaders() {
         float[] heightfield = buildFineNotebookPaperHeightfield();
 
-        pencilCoreToothBmp = buildToothBitmap(heightfield, 0.08f, 0.65f, 0.48f);
-        pencilEdgeToothBmp = buildToothBitmap(heightfield, 0.22f, 0.75f, 0.12f);
-        pencilShadeToothBmp = buildToothBitmap(heightfield, 0.30f, 0.80f, 0.04f);
-
-        pencilCoreShader = new BitmapShader(pencilCoreToothBmp, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
-        pencilEdgeShader = new BitmapShader(pencilEdgeToothBmp, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
-        pencilShadeShader = new BitmapShader(pencilShadeToothBmp, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
+        for (int b = 0; b < PENCIL_BANDS; b++) {
+            float d = (b + 0.5f) / PENCIL_BANDS;
+            // Poca presión: el grafito solo toca las crestas del papel (más huecos blancos).
+            // Mucha presión: rellena también los valles y el trazo sale más tapado.
+            Bitmap core = buildToothBitmap(heightfield,
+                    mix(0.20f, 0.03f, d), mix(0.74f, 0.58f, d), mix(0.20f, 0.60f, d));
+            Bitmap edge = buildToothBitmap(heightfield,
+                    mix(0.32f, 0.16f, d), mix(0.82f, 0.70f, d), mix(0.04f, 0.18f, d));
+            pencilCoreShaders[b] = new BitmapShader(core, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
+            pencilEdgeShaders[b] = new BitmapShader(edge, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
+        }
+        Bitmap shade = buildToothBitmap(heightfield, 0.30f, 0.80f, 0.04f);
+        pencilShadeShader = new BitmapShader(shade, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
     }
 
     private static float[] buildFineNotebookPaperHeightfield() {
@@ -270,7 +292,7 @@ public class HandwritingView extends View {
                 float nMicro = samplePeriodic(gMicro, 256, x * 256f / GRAIN_SIZE, y * 256f / GRAIN_SIZE);
                 float fH = samplePeriodic(gFiberH, 64, x * 64f / GRAIN_SIZE, y * 256f / GRAIN_SIZE);
 
-                float val = nMed * 0.12f + nFine * 0.34f + nMicro * 0.44f + fH * 0.10f;
+                float val = nMed * 0.08f + nFine * 0.32f + nMicro * 0.44f + fH * 0.16f;
                 height[y * GRAIN_SIZE + x] = clamp((val - 0.15f) / 0.70f, 0f, 1f);
             }
         }
@@ -534,12 +556,11 @@ public class HandwritingView extends View {
         }
 
         if (activeStroke != null && !activeStroke.eraser && activeStroke.tool == ToolType.PENCIL) {
-            float avgP = activePencilSampleCount > 0
-                    ? activePencilPressureSum / activePencilSampleCount
+            float avgP = activePencil.sampleCount > 0
+                    ? activePencil.pressureSum / activePencil.sampleCount
                     : smoothedPressure;
             drawPencilPaths(canvas, activeStroke.color, avgP,
-                    activePencilEdgePath, activePencilCorePath,
-                    activePencilHeavyPath, activePencilShadePath);
+                    activePencil);
         }
         canvas.restore();
 
@@ -601,12 +622,7 @@ public class HandwritingView extends View {
     }
 
     private void resetActivePencilPaths() {
-        activePencilEdgePath.reset();
-        activePencilCorePath.reset();
-        activePencilHeavyPath.reset();
-        activePencilShadePath.reset();
-        activePencilPressureSum = 0f;
-        activePencilSampleCount = 0;
+        activePencil.reset();
     }
 
     private void redrawAllStrokes() {
@@ -626,10 +642,7 @@ public class HandwritingView extends View {
         }
 
         if (!record.eraser && record.tool == ToolType.PENCIL) {
-            replayEdgePath.reset();
-            replayCorePath.reset();
-            replayHeavyPath.reset();
-            replayShadePath.reset();
+            replayPencil.reset();
             float pSum = 0f;
             for (Sample s : pts) {
                 pSum += s.pressure;
@@ -637,34 +650,35 @@ public class HandwritingView extends View {
             float avgP = pSum / pts.size();
 
             if (pts.size() == 1) {
-                appendPencilDot(pts.get(0), replayEdgePath, replayCorePath, replayHeavyPath, replayShadePath);
+                appendPencilDot(pts.get(0), replayPencil);
             } else {
                 Sample p0 = pts.get(0);
-                appendPencilDot(p0, replayEdgePath, replayCorePath, replayHeavyPath, replayShadePath);
+                appendPencilDot(p0, replayPencil);
                 for (int i = 1; i < pts.size(); i++) {
                     Sample p1 = pts.get(i);
                     if (i == 1) {
                         Sample mid = lerpSample(p0, p1, 0.5f);
                         appendPencilQuadCurve(p0, lerpSample(p0, mid, 0.5f), mid,
-                                replayEdgePath, replayCorePath, replayHeavyPath, replayShadePath);
+                                replayPencil);
                     } else {
                         Sample prev = pts.get(i - 2);
                         Sample ctrl = pts.get(i - 1);
                         Sample start = lerpSample(prev, ctrl, 0.5f);
                         Sample end = lerpSample(ctrl, p1, 0.5f);
                         appendPencilQuadCurve(start, ctrl, end,
-                                replayEdgePath, replayCorePath, replayHeavyPath, replayShadePath);
+                                replayPencil);
                     }
                 }
                 Sample penult = pts.get(pts.size() - 2);
                 Sample last = pts.get(pts.size() - 1);
                 Sample tailStart = lerpSample(penult, last, 0.5f);
                 appendPencilQuadCurve(tailStart, lerpSample(tailStart, last, 0.5f), last,
-                        replayEdgePath, replayCorePath, replayHeavyPath, replayShadePath);
+                        replayPencil);
+                appendPencilEndCap(last, replayPencil);
             }
 
             drawPencilPaths(canvas, record.color, avgP,
-                    replayEdgePath, replayCorePath, replayHeavyPath, replayShadePath);
+                    replayPencil);
             return;
         }
 
@@ -824,10 +838,9 @@ public class HandwritingView extends View {
 
                 if (!isEraser && currentTool == ToolType.PENCIL) {
                     resetActivePencilPaths();
-                    activePencilPressureSum = first.pressure;
-                    activePencilSampleCount = 1;
-                    appendPencilDot(first, activePencilEdgePath, activePencilCorePath,
-                            activePencilHeavyPath, activePencilShadePath);
+                    activePencil.pressureSum = first.pressure;
+                    activePencil.sampleCount = 1;
+                    appendPencilDot(first, activePencil);
                 } else if (backingCanvas != null) {
                     renderDot(backingCanvas, activeStroke, first);
                 }
@@ -878,16 +891,15 @@ public class HandwritingView extends View {
                             Sample last = pts.get(pts.size() - 1);
                             Sample tailStart = lerpSample(penult, last, 0.5f);
                             appendPencilQuadCurve(tailStart, lerpSample(tailStart, last, 0.5f), last,
-                                    activePencilEdgePath, activePencilCorePath,
-                                    activePencilHeavyPath, activePencilShadePath);
+                                    activePencil);
+                            appendPencilEndCap(last, activePencil);
                         }
                         if (backingCanvas != null) {
-                            float avgP = activePencilSampleCount > 0
-                                    ? activePencilPressureSum / activePencilSampleCount
+                            float avgP = activePencil.sampleCount > 0
+                                    ? activePencil.pressureSum / activePencil.sampleCount
                                     : smoothedPressure;
                             drawPencilPaths(backingCanvas, activeStroke.color, avgP,
-                                    activePencilEdgePath, activePencilCorePath,
-                                    activePencilHeavyPath, activePencilShadePath);
+                                    activePencil);
                         }
                         resetActivePencilPaths();
                     } else if (backingCanvas != null && pts.size() >= 2) {
@@ -961,12 +973,11 @@ public class HandwritingView extends View {
             invalidate();
         } else {
             if (!activeStroke.eraser && activeStroke.tool == ToolType.PENCIL && backingCanvas != null) {
-                float avgP = activePencilSampleCount > 0
-                        ? activePencilPressureSum / activePencilSampleCount
+                float avgP = activePencil.sampleCount > 0
+                        ? activePencil.pressureSum / activePencil.sampleCount
                         : smoothedPressure;
                 drawPencilPaths(backingCanvas, activeStroke.color, avgP,
-                        activePencilEdgePath, activePencilCorePath,
-                        activePencilHeavyPath, activePencilShadePath);
+                        activePencil);
             }
             resetActivePencilPaths();
             activeStroke = null;
@@ -998,15 +1009,14 @@ public class HandwritingView extends View {
         int n = pts.size();
 
         if (!activeStroke.eraser && activeStroke.tool == ToolType.PENCIL) {
-            activePencilPressureSum += s.pressure;
-            activePencilSampleCount++;
+            activePencil.pressureSum += s.pressure;
+            activePencil.sampleCount++;
             if (n == 2) {
                 Sample p0 = pts.get(0);
                 Sample p1 = pts.get(1);
                 Sample mid = lerpSample(p0, p1, 0.5f);
                 appendPencilQuadCurve(p0, lerpSample(p0, mid, 0.5f), mid,
-                        activePencilEdgePath, activePencilCorePath,
-                        activePencilHeavyPath, activePencilShadePath);
+                        activePencil);
             } else if (n >= 3) {
                 Sample prev = pts.get(n - 3);
                 Sample ctrl = pts.get(n - 2);
@@ -1014,8 +1024,7 @@ public class HandwritingView extends View {
                 Sample start = lerpSample(prev, ctrl, 0.5f);
                 Sample end = lerpSample(ctrl, curr, 0.5f);
                 appendPencilQuadCurve(start, ctrl, end,
-                        activePencilEdgePath, activePencilCorePath,
-                        activePencilHeavyPath, activePencilShadePath);
+                        activePencil);
             }
             return;
         }
@@ -1053,38 +1062,67 @@ public class HandwritingView extends View {
 
     // --- Clean Real Graphite Pencil Ribbon Engine (Zero Splatter) ---
 
-    private void appendPencilDot(
-            Sample s,
-            Path edgePath,
-            Path corePath,
-            Path heavyPath,
-            Path shadePath
-    ) {
-        float tf = clamp((s.tilt - 0.55f) / 0.60f, 0f, 1f);
+    /** Intensidad 0..1 del grafito: más presión = más oscuro; más rápido = más claro. */
+    private static float pencilDarkness(float pressure, float speedDpPerMs) {
+        float fast = clamp((speedDpPerMs - 0.30f) / 1.20f, 0f, 1f);
+        return clamp(pressure * (1f - 0.38f * fast), 0f, 1f);
+    }
+
+    /** Banda de intensidad, con histéresis para no llenar el trazo de saltos de tono. */
+    private static int pencilBand(PencilPaths pp, float darkness) {
+        float scaled = darkness * PENCIL_BANDS;
+        int band = clampInt((int) scaled, 0, PENCIL_BANDS - 1);
+        int last = pp.lastBand;
+        if (last >= 0 && band != last && scaled >= last - 0.30f && scaled <= last + 1.30f) {
+            band = last;
+        }
+        return band;
+    }
+
+    private float pencilEdgeRadius(float pressure, float tf) {
+        return (0.90f + pressure * 0.48f) * density * (1f - tf * 0.40f);
+    }
+
+    private float pencilCoreRadius(float pressure, float tf) {
+        return (0.72f + pressure * 0.42f) * density * (1f - tf * 0.50f);
+    }
+
+    private float pencilShadeRadius(float tf) {
+        return (2.2f + tf * 5.8f) * density;
+    }
+
+    private static float pencilTiltFactor(float tilt) {
+        return clamp((tilt - 0.55f) / 0.60f, 0f, 1f);
+    }
+
+    private void appendPencilDot(Sample s, PencilPaths pp) {
+        int band = pencilBand(pp, pencilDarkness(s.pressure, s.speed));
+        pp.lastBand = band;
+        addPencilCircles(s, band, pp);
+    }
+
+    /** Remate redondo al final del trazo (los tramos solo llevan remate al empezar). */
+    private void appendPencilEndCap(Sample s, PencilPaths pp) {
+        int band = pp.lastBand >= 0 ? pp.lastBand : pencilBand(pp, pencilDarkness(s.pressure, s.speed));
+        addPencilCircles(s, band, pp);
+    }
+
+    private void addPencilCircles(Sample s, int band, PencilPaths pp) {
+        float tf = pencilTiltFactor(s.tilt);
         if (tf < 0.75f) {
-            float edgeR = (0.90f + s.pressure * 0.48f) * density * (1f - tf * 0.40f);
-            float coreR = (0.72f + s.pressure * 0.42f) * density * (1f - tf * 0.50f);
-            edgePath.addCircle(s.x, s.y, edgeR, Path.Direction.CW);
-            corePath.addCircle(s.x, s.y, coreR, Path.Direction.CW);
+            float coreR = pencilCoreRadius(s.pressure, tf);
+            pp.edge[band].addCircle(s.x, s.y, pencilEdgeRadius(s.pressure, tf), Path.Direction.CW);
+            pp.core[band].addCircle(s.x, s.y, coreR, Path.Direction.CW);
             if (s.pressure > 0.65f) {
-                heavyPath.addCircle(s.x, s.y, coreR * 0.96f, Path.Direction.CW);
+                pp.heavy.addCircle(s.x, s.y, coreR * 0.96f, Path.Direction.CW);
             }
         }
         if (tf > 0.15f) {
-            float wideR = (2.2f + tf * 5.8f) * density;
-            shadePath.addCircle(s.x, s.y, wideR, Path.Direction.CW);
+            pp.shade.addCircle(s.x, s.y, pencilShadeRadius(tf), Path.Direction.CW);
         }
     }
 
-    private void appendPencilQuadCurve(
-            Sample s0,
-            Sample ctrl,
-            Sample s1,
-            Path edgePath,
-            Path corePath,
-            Path heavyPath,
-            Path shadePath
-    ) {
+    private void appendPencilQuadCurve(Sample s0, Sample ctrl, Sample s1, PencilPaths pp) {
         float approxLen = (float) (Math.hypot(ctrl.x - s0.x, ctrl.y - s0.y)
                 + Math.hypot(s1.x - ctrl.x, s1.y - ctrl.y));
         float spacingPx = Math.max(2.0f, 1.4f * density);
@@ -1102,28 +1140,33 @@ public class HandwritingView extends View {
             float cy = inv * inv * s0.y + 2f * inv * t * ctrl.y + t * t * s1.y;
             float cp = s0.pressure + (s1.pressure - s0.pressure) * t;
             float ct = s0.tilt + (s1.tilt - s0.tilt) * t;
+            float cs = s0.speed + (s1.speed - s0.speed) * t;
 
-            float tf0 = clamp((prevT - 0.55f) / 0.60f, 0f, 1f);
-            float tf1 = clamp((ct - 0.55f) / 0.60f, 0f, 1f);
+            // Cada tramo va a la banda de su intensidad. Si cambia de banda, el tramo nuevo
+            // no lleva remate al empezar: así las dos bandas no se solapan (no salen puntos
+            // más oscuros en el cambio de tono).
+            int band = pencilBand(pp, pencilDarkness((prevP + cp) * 0.5f, cs));
+            boolean sameBand = band == pp.lastBand;
+            pp.lastBand = band;
+
+            float tf0 = pencilTiltFactor(prevT);
+            float tf1 = pencilTiltFactor(ct);
 
             if (tf0 < 0.75f || tf1 < 0.75f) {
-                float edgeR0 = (0.90f + prevP * 0.48f) * density * (1f - tf0 * 0.40f);
-                float edgeR1 = (0.90f + cp * 0.48f) * density * (1f - tf1 * 0.40f);
-                appendClockwiseSegment(edgePath, prevX, prevY, edgeR0, cx, cy, edgeR1);
-
-                float coreR0 = (0.72f + prevP * 0.42f) * density * (1f - tf0 * 0.50f);
-                float coreR1 = (0.72f + cp * 0.42f) * density * (1f - tf1 * 0.50f);
-                appendClockwiseSegment(corePath, prevX, prevY, coreR0, cx, cy, coreR1);
-
+                appendClockwiseSegment(pp.edge[band], prevX, prevY, pencilEdgeRadius(prevP, tf0),
+                        cx, cy, pencilEdgeRadius(cp, tf1), sameBand);
+                float coreR0 = pencilCoreRadius(prevP, tf0);
+                float coreR1 = pencilCoreRadius(cp, tf1);
+                appendClockwiseSegment(pp.core[band], prevX, prevY, coreR0, cx, cy, coreR1, sameBand);
                 if (prevP > 0.65f || cp > 0.65f) {
-                    appendClockwiseSegment(heavyPath, prevX, prevY, coreR0 * 0.96f, cx, cy, coreR1 * 0.96f);
+                    appendClockwiseSegment(pp.heavy, prevX, prevY, coreR0 * 0.96f,
+                            cx, cy, coreR1 * 0.96f, true);
                 }
             }
 
             if (tf0 > 0.15f || tf1 > 0.15f) {
-                float wR0 = (2.2f + tf0 * 5.8f) * density;
-                float wR1 = (2.2f + tf1 * 5.8f) * density;
-                appendClockwiseSegment(shadePath, prevX, prevY, wR0, cx, cy, wR1);
+                appendClockwiseSegment(pp.shade, prevX, prevY, pencilShadeRadius(tf0),
+                        cx, cy, pencilShadeRadius(tf1), true);
             }
 
             prevX = cx;
@@ -1136,13 +1179,16 @@ public class HandwritingView extends View {
     private static void appendClockwiseSegment(
             Path path,
             float x0, float y0, float r0,
-            float x1, float y1, float r1
+            float x1, float y1, float r1,
+            boolean startCap
     ) {
         float dx = x1 - x0;
         float dy = y1 - y0;
         float dist = (float) Math.hypot(dx, dy);
         if (dist < 0.05f) {
-            path.addCircle(x1, y1, r1, Path.Direction.CW);
+            if (startCap) {
+                path.addCircle(x1, y1, Math.max(r0, r1), Path.Direction.CW);
+            }
             return;
         }
         float nx = -dy / dist;
@@ -1153,37 +1199,42 @@ public class HandwritingView extends View {
         path.lineTo(x1 + nx * r1, y1 + ny * r1);
         path.lineTo(x0 + nx * r0, y0 + ny * r0);
         path.close();
-        path.addCircle(x1, y1, r1, Path.Direction.CW);
+        if (startCap) {
+            path.addCircle(x0, y0, r0, Path.Direction.CW);
+        }
     }
 
-    private void drawPencilPaths(
-            Canvas canvas,
-            int baseColor,
-            float avgPressure,
-            Path edgePath,
-            Path corePath,
-            Path heavyPath,
-            Path shadePath
-    ) {
+    private void drawPencilPaths(Canvas canvas, int baseColor, float avgPressure, PencilPaths pp) {
         int graphiteColor = toGraphiteTone(baseColor);
 
-        if (!edgePath.isEmpty()) {
-            float edgeOpacity = clamp(0.28f + avgPressure * 0.36f, 0.20f, 0.62f);
-            drawWithPaperShader(canvas, edgePath, pencilEdgeShader, graphiteColor, edgeOpacity);
+        // Primero los bordes suaves y encima el núcleo, banda a banda (de claro a oscuro).
+        for (int b = 0; b < PENCIL_BANDS; b++) {
+            if (!pp.edge[b].isEmpty()) {
+                float d = (b + 0.5f) / PENCIL_BANDS;
+                drawWithPaperShader(canvas, pp.edge[b], pencilEdgeShaders[b], graphiteColor,
+                        clamp(0.22f + d * 0.44f, 0.18f, 0.66f));
+            }
         }
-        if (!corePath.isEmpty()) {
-            float coreOpacity = clamp(0.42f + avgPressure * 0.50f, 0.28f, 0.90f);
-            drawWithPaperShader(canvas, corePath, pencilCoreShader, graphiteColor, coreOpacity);
+        for (int b = 0; b < PENCIL_BANDS; b++) {
+            if (!pp.core[b].isEmpty()) {
+                float d = (b + 0.5f) / PENCIL_BANDS;
+                drawWithPaperShader(canvas, pp.core[b], pencilCoreShaders[b], graphiteColor,
+                        clamp(0.34f + d * 0.60f, 0.26f, 0.94f));
+            }
         }
-        if (!heavyPath.isEmpty()) {
+        if (!pp.heavy.isEmpty()) {
             int deepGraphite = darkenColor(graphiteColor, 0.35f);
             float heavyOpacity = clamp((avgPressure - 0.60f) * 0.90f, 0.15f, 0.55f);
-            drawWithPaperShader(canvas, heavyPath, pencilCoreShader, deepGraphite, heavyOpacity);
+            drawWithPaperShader(canvas, pp.heavy, pencilCoreShaders[PENCIL_BANDS - 1], deepGraphite, heavyOpacity);
         }
-        if (!shadePath.isEmpty()) {
+        if (!pp.shade.isEmpty()) {
             float shadeOpacity = clamp(0.30f + avgPressure * 0.38f, 0.18f, 0.68f);
-            drawWithPaperShader(canvas, shadePath, pencilShadeShader, graphiteColor, shadeOpacity);
+            drawWithPaperShader(canvas, pp.shade, pencilShadeShader, graphiteColor, shadeOpacity);
         }
+    }
+
+    private static float mix(float a, float b, float t) {
+        return a + (b - a) * t;
     }
 
     private void drawWithPaperShader(Canvas canvas, Path path, BitmapShader shader, int rgbColor, float opacity) {

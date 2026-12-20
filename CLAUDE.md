@@ -21,7 +21,7 @@ App Android (**Java** + vistas XML, una sola Activity) para apuntar tareas pendi
   - en el PC de Luis: `app/firma/cosaspendientes.jks` + `app/firma/firma.properties` (`storePassword=...`), carpeta ignorada en `.gitignore`;
   - en GitHub Actions: secretos del repo `FIRMA_JKS_BASE64` (el `.jks` en base64) y `FIRMA_PASSWORD`. Si faltan, el workflow falla a propósito.
   - **No cambies ni regeneres la clave:** si cambia, Android no deja instalar encima y Luis pierde sus tareas al desinstalar. Si se pierde la carpeta `app/firma/` y los secretos, no hay forma de recuperarla.
-- **Cambio de firma en V12:** V1–V11 se firmaron con la clave debug de otro ordenador, que no tenemos. La V12 (primera con la firma fija) **no se puede instalar encima de la V11**: hay que desinstalar una vez y se pierden las tareas guardadas. Al publicar la V12, avísalo en el `README.md` y a Luis; si quiere conservar sus tareas, antes hay que darle una forma de exportarlas/importarlas.
+- **Cambio de firma en V12:** V1–V11 se firmaron con la clave debug de otro ordenador, que no tenemos. La V12 (primera con la firma fija) **no se puede instalar encima de la V11**: hay que desinstalar una vez (avisado en el `README.md`). Desde la V12 todas se instalan encima, y hay exportar/importar para copias.
 
 ## Configuración
 - `namespace`/`applicationId`: `com.luisp193.cosaspendientes`. `minSdk 24`, `targetSdk`/`compileSdk 35`, Java 17. AGP 8.5.2.
@@ -34,8 +34,9 @@ App Android (**Java** + vistas XML, una sola Activity) para apuntar tareas pendi
 | `TaskAdapter.java` | `RecyclerView`: tarjetas, miniaturas, pill `📎 N`, etiquetas de vencimiento (Vencida, Vence hoy, Vence mañana, En X días, Completada) y barra lateral de color por estado. |
 | `TaskItem.java` | Modelo y JSON: `id`, `title`, `dueDateMillis`, `createdAtMillis`, `completed`, `reminderHour/Minute`, `reminderEnabled`, `calendarEventId`, `photoPaths` (y `photoPath` antiguo, que se sigue leyendo). |
 | `TaskStorage.java` | Guardado offline en `SharedPreferences` (`cosas_pendientes_prefs`, clave `tasks_json`) como array JSON. |
+| `BackupUtils.java` | Copia de seguridad `.zip`: `tareas.json` (`{formato, exportada, tareas}`) + `fotos/<nombre>`. Importar añade solo ids nuevos, copia fotos con nombre nuevo (nunca rutas del zip) y conserva `calendarEventId` (`CalendarSyncHelper` solo actualiza eventos cuya descripción empieza por «Tarea de Cosas Pendientes.»). Menú del botón ☁ (`btnBackup`) en `MainActivity`. |
 | `PhotoUtils.java` | Copia, redimensiona (máx. 1280 px, JPEG), corrige rotación EXIF, carga y borra fotos en `files/task_photos/` (compartidas por `FileProvider`, `res/xml/file_paths.xml`). |
-| `HandwritingView.java` | Lienzo S Pen: herramientas Boli, Lápiz (grafito con `BitmapShader` de papel y presión), Pluma estilo Montblanc y Pincel; 6 colores; borrador del S Pen; hoja auto-extensible y desplazamiento nativo (barra lateral, modo **✋ Mover**, 2 dedos, botones Subir/Bajar/Más hoja). Es el archivo más delicado. |
+| `HandwritingView.java` | Lienzo S Pen: herramientas Boli, Lápiz (grafito con `BitmapShader` de papel; desde V12 el tono va por `PENCIL_BANDS` bandas según presión y velocidad, con histéresis y sin remate al cambiar de banda para que no salgan puntos oscuros), Pluma estilo Montblanc y Pincel; 6 colores; borrador del S Pen; hoja auto-extensible y desplazamiento nativo (barra lateral, modo **✋ Mover**, 2 dedos, botones Subir/Bajar/Más hoja). Es el archivo más delicado. |
 | `ReminderScheduler.java` | Alarmas exactas: aviso 1 día antes y el día del plazo a la hora elegida; canal de notificación con sonido `cosas_pendientes_sound_reminders_v1`. |
 | `TaskReminderReceiver.java` | Muestra el aviso y reprograma tras `BOOT_COMPLETED`, `TIME_SET` y `TIMEZONE_CHANGED`. |
 | `CalendarSyncHelper.java` | Crea/actualiza/borra el evento de la tarea en el Calendario de Android (guarda `calendarEventId`). |
