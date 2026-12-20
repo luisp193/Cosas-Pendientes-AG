@@ -23,6 +23,7 @@ import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -439,6 +440,7 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
 
     private void showHandwritingDialog() {
         View view = LayoutInflater.from(this).inflate(R.layout.dialog_handwriting, null);
+        ScrollView scrollCanvas = view.findViewById(R.id.scrollCanvas);
         HandwritingView handwritingView = view.findViewById(R.id.handwritingView);
         TextView tvToolDesc = view.findViewById(R.id.tvToolDesc);
         Button btnToolPen = view.findViewById(R.id.btnToolPen);
@@ -448,6 +450,29 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
         SwitchMaterial switchStylusOnly = view.findViewById(R.id.switchStylusOnly);
         Button btnUndo = view.findViewById(R.id.btnUndoStroke);
         Button btnClear = view.findViewById(R.id.btnClearCanvas);
+        Button btnScrollUp = view.findViewById(R.id.btnScrollUp);
+        Button btnScrollDown = view.findViewById(R.id.btnScrollDown);
+        Button btnAddSpace = view.findViewById(R.id.btnAddSpace);
+
+        float scrollStepPx = 168f * getResources().getDisplayMetrics().density;
+        btnScrollUp.setOnClickListener(v -> scrollCanvas.smoothScrollBy(0, -(int) scrollStepPx));
+        btnScrollDown.setOnClickListener(v -> {
+            int maxScroll = Math.max(0, handwritingView.getHeight() - scrollCanvas.getHeight());
+            if (scrollCanvas.getScrollY() + (int) scrollStepPx >= maxScroll - (int) (40f * getResources().getDisplayMetrics().density)) {
+                handwritingView.expandPageByDp(360);
+                scrollCanvas.post(() -> scrollCanvas.smoothScrollBy(0, (int) scrollStepPx));
+            } else {
+                scrollCanvas.smoothScrollBy(0, (int) scrollStepPx);
+            }
+        });
+        btnAddSpace.setOnClickListener(v -> {
+            if (handwritingView.expandPageByDp(360)) {
+                Toast.makeText(this, R.string.spen_page_extended, Toast.LENGTH_SHORT).show();
+                scrollCanvas.post(() -> scrollCanvas.smoothScrollBy(0, (int) (240f * getResources().getDisplayMetrics().density)));
+            } else {
+                Toast.makeText(this, R.string.spen_page_max, Toast.LENGTH_SHORT).show();
+            }
+        });
 
         Button[] toolButtons = new Button[]{btnToolPen, btnToolPencil, btnToolFountain, btnToolBrush};
         HandwritingView.ToolType[] toolTypes = new HandwritingView.ToolType[]{
@@ -899,28 +924,37 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
         int pad = (int) (12 * getResources().getDisplayMetrics().density);
         container.setPadding(pad, pad, pad, pad);
 
-        ImageView fullView = new ImageView(this);
-        fullView.setAdjustViewBounds(true);
-        fullView.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        fullView.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        ));
-        container.addView(fullView);
-
         TextView tvCounter = new TextView(this);
         tvCounter.setGravity(Gravity.CENTER);
-        tvCounter.setPadding(0, (int) (8 * getResources().getDisplayMetrics().density), 0, 0);
+        tvCounter.setPadding(0, 0, 0, (int) (8 * getResources().getDisplayMetrics().density));
         tvCounter.setTextColor(ContextCompat.getColor(this, R.color.text_secondary));
         tvCounter.setTextSize(13f);
         if (paths.size() > 1) {
             container.addView(tvCounter);
         }
 
+        ScrollView photoScroll = new ScrollView(this);
+        photoScroll.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+        photoScroll.setVerticalScrollBarEnabled(true);
+
+        ImageView fullView = new ImageView(this);
+        fullView.setAdjustViewBounds(true);
+        fullView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        fullView.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+        photoScroll.addView(fullView);
+        container.addView(photoScroll);
+
         Runnable renderPhoto = () -> {
-            Bitmap bmp = PhotoUtils.loadBitmapFromPath(paths.get(currentIdx[0]), 1280);
+            Bitmap bmp = PhotoUtils.loadBitmapFromPath(paths.get(currentIdx[0]), 2048);
             if (bmp != null) {
                 fullView.setImageBitmap(bmp);
+                photoScroll.scrollTo(0, 0);
             }
             if (paths.size() > 1) {
                 tvCounter.setText((currentIdx[0] + 1) + " / " + paths.size());

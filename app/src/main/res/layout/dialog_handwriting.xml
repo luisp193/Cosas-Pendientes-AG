@@ -251,10 +251,10 @@
             android:textSize="12.5sp" />
     </LinearLayout>
 
-    <!-- 3D Framed Handwriting Canvas -->
+    <!-- 3D Framed Scrollable Handwriting Canvas -->
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="334dp"
+        android:layout_height="340dp"
         android:layout_marginTop="8dp"
         android:background="@drawable/bg_card_3d"
         android:paddingStart="4dp"
@@ -270,11 +270,98 @@
             app:strokeColor="@color/primary_light"
             app:strokeWidth="1dp">
 
-            <com.luisp193.cosaspendientes.HandwritingView
-                android:id="@+id/handwritingView"
+            <ScrollView
+                android:id="@+id/scrollCanvas"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent" />
+                android:layout_height="match_parent"
+                android:fadeScrollbars="false"
+                android:fillViewport="true"
+                android:scrollbarStyle="insideOverlay"
+                android:scrollbars="vertical">
+
+                <com.luisp193.cosaspendientes.HandwritingView
+                    android:id="@+id/handwritingView"
+                    android:layout_width="match_parent"
+                    android:layout_height="760dp" />
+            </ScrollView>
         </com.google.android.material.card.MaterialCardView>
     </FrameLayout>
+
+    <!-- 3D Page scroll & extend controls -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnScrollUp"
+            android:layout_width="0dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/btn_3d_surface"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:minHeight="36dp"
+            android:paddingStart="6dp"
+            android:paddingTop="0dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="3dp"
+            android:stateListAnimator="@null"
+            android:text="@string/spen_scroll_up"
+            android:textAllCaps="false"
+            android:textColor="@color/text_primary"
+            android:textSize="12sp" />
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnScrollDown"
+            android:layout_width="0dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/btn_3d_surface"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:minHeight="36dp"
+            android:paddingStart="6dp"
+            android:paddingTop="0dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="3dp"
+            android:stateListAnimator="@null"
+            android:text="@string/spen_scroll_down"
+            android:textAllCaps="false"
+            android:textColor="@color/primary_dark"
+            android:textSize="12sp" />
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnAddSpace"
+            android:layout_width="0dp"
+            android:layout_height="36dp"
+            android:layout_weight="1.15"
+            android:background="@drawable/btn_3d_surface"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:minHeight="36dp"
+            android:paddingStart="6dp"
+            android:paddingTop="0dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="3dp"
+            android:stateListAnimator="@null"
+            android:text="@string/spen_add_page"
+            android:textAllCaps="false"
+            android:textColor="@color/btn3d_accent_bottom"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:gravity="center"
+        android:text="@string/spen_scroll_hint"
+        android:textColor="@color/text_muted"
+        android:textSize="11sp" />
 
 </LinearLayout>

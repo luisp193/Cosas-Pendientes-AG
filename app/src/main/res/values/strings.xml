@@ -60,7 +60,7 @@
     <string name="tool_brush">Pincel</string>
     <string name="spen_color_label">Color:</string>
     <string name="tool_desc_pen">Boli: trazo fino, sólido y uniforme.</string>
-    <string name="tool_desc_pencil">Lápiz grafito: textura de papel rugoso. Inclina el S Pen para sombrear.</string>
+    <string name="tool_desc_pencil">Lápiz grafito: trazo fino y limpio sobre papel. Inclina el S Pen para sombrear.</string>
     <string name="tool_desc_fountain">Pluma estilo Montblanc: plumín oblicuo con bajadas gruesas, trazos finos y sombreado de tinta.</string>
     <string name="tool_desc_brush">Pincel: cerdas expresivas sensibles a la presión y velocidad.</string>
     <string name="dialog_edit_title">Editar tarea pendiente</string>
@@ -79,4 +79,10 @@
     <string name="saved_with_calendar">Guardada y apuntada en Calendario con aviso</string>
     <string name="updated_with_calendar">Actualizada en la app y en el Calendario</string>
     <string name="permissions_needed_hint">Permite Notificaciones y Calendario para recibir avisos con sonido</string>
+    <string name="spen_scroll_up">↑ Subir</string>
+    <string name="spen_scroll_down">↓ Bajar</string>
+    <string name="spen_add_page">+ Más hoja</string>
+    <string name="spen_scroll_hint">Desliza con 2 dedos (o 1 dedo en Solo S Pen) o usa ↓ Bajar</string>
+    <string name="spen_page_extended">Se añadió más espacio abajo</string>
+    <string name="spen_page_max">Tamaño máximo de hoja alcanzado</string>
 </resources>
