@@ -1,5 +1,6 @@
 package com.luisp193.cosaspendientes;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
@@ -10,11 +11,13 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
+import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.Shader;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewGroup;
+import android.view.animation.DecelerateInterpolator;
 
 import androidx.annotation.Nullable;
 
@@ -22,14 +25,19 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * High-fidelity S Pen handwriting canvas supporting scrollable/auto-extending notebook pages
- * and four clearly distinct writing instruments:
+ * High-fidelity S Pen handwriting canvas with native built-in vertical page scrolling (no ScrollView
+ * touch-interception conflicts inside dialogs) and four clearly distinct writing instruments:
  * - PEN (Boli): crisp, uniform monoline ballpoint ink.
- * - PENCIL (Lápiz): tight, clean HB/2B graphite ribbon masked by ultra-fine notebook paper
- *   grain (no splatters/spray halo), with pressure depth, layering, and tilted S Pen shading.
- * - FOUNTAIN (Pluma estilo Montblanc): ~28° oblique/stub calligraphy nib producing rich flexed
- *   downstrokes, razor-thin cross/upstrokes, chiseled diagonal cuts, and liquid ink shading.
- * - BRUSH (Pincel): multi-bristle expressive paint/sumi-e brush with dramatic pressure & speed taper.
+ * - PENCIL (Lápiz): tight, clean HB/2B graphite ribbon masked by ultra-fine notebook paper grain.
+ * - FOUNTAIN (Pluma estilo Montblanc): ~28° oblique/stub calligraphy nib with liquid ink shading.
+ * - BRUSH (Pincel): 9-bristle expressive painterly brush.
+ *
+ * Ways to scroll the page smoothly:
+ * 1. Drag the built-in right-edge vertical scrollbar thumb directly with the S Pen (or finger).
+ * 2. Toggle "Mover" mode to drag anywhere on the canvas with the S Pen or finger.
+ * 3. Enable "Solo S Pen" so S Pen writes and 1 finger drags the page anywhere.
+ * 4. Drag with 2 fingers anytime.
+ * 5. Tap ↑ Subir / ↓ Bajar / + Más hoja buttons.
  */
 public class HandwritingView extends View {
 
@@ -40,8 +48,8 @@ public class HandwritingView extends View {
         BRUSH      // Pincel
     }
 
-    public interface OnPageExtendedListener {
-        void onPageExtended(int newHeightPx);
+    public interface OnScrollStateListener {
+        void onScrollChanged(float scrollY, int maxScrollY, int pageHeightPx);
     }
 
     private static class Sample {
@@ -73,14 +81,15 @@ public class HandwritingView extends View {
         }
     }
 
-    // Classic Montblanc oblique/stub calligraphy nib angle (~28° up-right in screen coordinates)
     private static final float NIB_ANGLE_RAD = (float) Math.toRadians(-28.0);
     private static final float NIB_UX = (float) Math.cos(NIB_ANGLE_RAD);
     private static final float NIB_UY = (float) Math.sin(NIB_ANGLE_RAD);
 
     private static final int GRAIN_SIZE = 256;
+    private static final int INITIAL_PAGE_HEIGHT_DP = 860;
     private static final int MAX_PAGE_HEIGHT_DP = 2600;
     private static final int AUTO_EXTEND_STEP_DP = 360;
+    private static final float SCROLLBAR_HIT_WIDTH_DP = 32f;
 
     private static final int BRISTLE_COUNT = 9;
     private static final float[] BRISTLE_OFFSETS = {
@@ -97,14 +106,29 @@ public class HandwritingView extends View {
     private int inkColor = Color.parseColor("#0F172A");
     private ToolType currentTool = ToolType.PEN;
     private boolean stylusOnly = false;
+    private boolean panMode = false;
+
+    // Native vertical page scrolling state
+    private int pageHeightPx = 0;
+    private float scrollOffsetY = 0f;
+    private boolean draggingScrollbar = false;
+    private boolean draggingPage = false;
+    private boolean twoFingerScrolling = false;
+    private float panLastY = 0f;
+    private float scrollbarGrabOffsetY = 0f;
+    private ValueAnimator scrollAnimator;
+    private OnScrollStateListener scrollStateListener;
+
     private boolean activePointerIsStylus = false;
-    private boolean multiTouchScrolling = false;
-    private OnPageExtendedListener pageExtendedListener;
 
     private Bitmap backingBitmap;
     private Canvas backingCanvas;
+    private final Rect blitSrcRect = new Rect();
+    private final Rect blitDstRect = new Rect();
+    private final RectF trackRect = new RectF();
+    private final RectF thumbRect = new RectF();
 
-    // Seamless 256x256 ultra-fine notebook paper-tooth BitmapShaders (clean graphite, zero splatter)
+    // Seamless 256x256 ultra-fine notebook paper-tooth BitmapShaders
     private Bitmap pencilCoreToothBmp;
     private Bitmap pencilEdgeToothBmp;
     private Bitmap pencilShadeToothBmp;
@@ -120,10 +144,12 @@ public class HandwritingView extends View {
     private final Paint brushWashPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint brushBristlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint eraserPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint scrollTrackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint scrollThumbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint scrollGripPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private final Path quadPath = new Path();
 
-    // Active continuous pencil ribbon paths (drawn in a single non-overlapping WINDING pass)
     private final Path activePencilEdgePath = new Path();
     private final Path activePencilCorePath = new Path();
     private final Path activePencilHeavyPath = new Path();
@@ -131,13 +157,11 @@ public class HandwritingView extends View {
     private float activePencilPressureSum = 0f;
     private int activePencilSampleCount = 0;
 
-    // Reusable paths for replaying completed pencil strokes on Undo / resize
     private final Path replayEdgePath = new Path();
     private final Path replayCorePath = new Path();
     private final Path replayHeavyPath = new Path();
     private final Path replayShadePath = new Path();
 
-    // Live stroke tracking state
     private float density = 1f;
     private float lastRawX;
     private float lastRawY;
@@ -145,7 +169,6 @@ public class HandwritingView extends View {
     private float smoothedPressure = 0.5f;
     private float smoothedSpeed = 0.2f;
 
-    // Live brush bristle continuity across segments
     private final float[] liveBristleX = new float[BRISTLE_COUNT];
     private final float[] liveBristleY = new float[BRISTLE_COUNT];
     private boolean liveBristlesInitialized = false;
@@ -167,6 +190,7 @@ public class HandwritingView extends View {
 
     private void init() {
         density = getResources().getDisplayMetrics().density;
+        pageHeightPx = (int) (INITIAL_PAGE_HEIGHT_DP * density);
         initPaperToothShaders();
 
         guidePaint.setColor(Color.parseColor("#E2E8F0"));
@@ -207,14 +231,19 @@ public class HandwritingView extends View {
         eraserPaint.setStrokeCap(Paint.Cap.ROUND);
         eraserPaint.setStrokeJoin(Paint.Join.ROUND);
         eraserPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
+
+        scrollTrackPaint.setStyle(Paint.Style.FILL);
+        scrollTrackPaint.setColor(Color.parseColor("#E8EEF7"));
+
+        scrollThumbPaint.setStyle(Paint.Style.FILL);
+        scrollThumbPaint.setColor(Color.parseColor("#64748B"));
+
+        scrollGripPaint.setStyle(Paint.Style.STROKE);
+        scrollGripPaint.setStrokeCap(Paint.Cap.ROUND);
+        scrollGripPaint.setColor(Color.WHITE);
+        scrollGripPaint.setStrokeWidth(1.6f * density);
     }
 
-    /**
-     * Generates three seamless 256x256 ultra-fine notebook paper-tooth BitmapShaders:
-     * - Core tooth: silky velvety graphite micro-texture (floor 0.48 -> 1.0) with NO white holes.
-     * - Edge tooth: clean tight dry-graphite border with zero outer splatters.
-     * - Shade tooth: smooth fine-grain texture for tilted S Pen side-lead shading.
-     */
     private void initPaperToothShaders() {
         float[] heightfield = buildFineNotebookPaperHeightfield();
 
@@ -303,6 +332,15 @@ public class HandwritingView extends View {
         this.stylusOnly = stylusOnly;
     }
 
+    public void setPanMode(boolean panMode) {
+        this.panMode = panMode;
+        invalidate();
+    }
+
+    public boolean isPanMode() {
+        return panMode;
+    }
+
     public void setInkColor(int color) {
         this.inkColor = color;
     }
@@ -311,34 +349,79 @@ public class HandwritingView extends View {
         this.currentTool = toolType;
     }
 
-    public void setOnPageExtendedListener(OnPageExtendedListener listener) {
-        this.pageExtendedListener = listener;
+    public void setOnScrollStateListener(OnScrollStateListener listener) {
+        this.scrollStateListener = listener;
+        notifyScrollState();
+    }
+
+    public int getMaxScrollY() {
+        return Math.max(0, pageHeightPx - getHeight());
+    }
+
+    public float getScrollOffsetY() {
+        return scrollOffsetY;
+    }
+
+    public void setScrollOffsetY(float targetY) {
+        float clamped = clamp(targetY, 0f, getMaxScrollY());
+        if (Math.abs(clamped - scrollOffsetY) > 0.1f) {
+            scrollOffsetY = clamped;
+            notifyScrollState();
+            invalidate();
+        }
+    }
+
+    public void smoothScrollByDp(float deltaDp) {
+        float deltaPx = deltaDp * density;
+        if (deltaPx > 0 && scrollOffsetY + deltaPx > getMaxScrollY() - 36f * density) {
+            expandPageByDp(AUTO_EXTEND_STEP_DP);
+        }
+        smoothScrollTo(clamp(scrollOffsetY + deltaPx, 0f, getMaxScrollY()));
+    }
+
+    private void smoothScrollTo(float targetY) {
+        if (scrollAnimator != null && scrollAnimator.isRunning()) {
+            scrollAnimator.cancel();
+        }
+        float startY = scrollOffsetY;
+        float clampedTarget = clamp(targetY, 0f, getMaxScrollY());
+        if (Math.abs(clampedTarget - startY) < 1f) {
+            return;
+        }
+        scrollAnimator = ValueAnimator.ofFloat(startY, clampedTarget);
+        scrollAnimator.setDuration(220L);
+        scrollAnimator.setInterpolator(new DecelerateInterpolator());
+        scrollAnimator.addUpdateListener(anim -> {
+            scrollOffsetY = (float) anim.getAnimatedValue();
+            notifyScrollState();
+            invalidate();
+        });
+        scrollAnimator.start();
     }
 
     /**
-     * Expands the scrollable writing sheet vertically (up to MAX_PAGE_HEIGHT_DP) while preserving
-     * all drawn strokes seamlessly. Returns true if the page grew.
+     * Expands the internal virtual notebook page vertically without layout churn, preserving all strokes.
      */
     public boolean expandPageByDp(int extraDp) {
-        ViewGroup.LayoutParams lp = getLayoutParams();
-        if (lp == null) {
-            return false;
-        }
-        int currentH = Math.max(getHeight(), lp.height);
         int maxH = (int) (MAX_PAGE_HEIGHT_DP * density);
-        if (currentH >= maxH) {
+        if (pageHeightPx >= maxH) {
             return false;
         }
-        int targetH = Math.min(maxH, currentH + (int) (extraDp * density));
-        if (targetH <= currentH) {
+        int newH = Math.min(maxH, pageHeightPx + (int) (extraDp * density));
+        if (newH <= pageHeightPx) {
             return false;
         }
-        lp.height = targetH;
-        setLayoutParams(lp);
-        if (pageExtendedListener != null) {
-            pageExtendedListener.onPageExtended(targetH);
-        }
+        pageHeightPx = newH;
+        allocateBackingBitmap(getWidth(), pageHeightPx);
+        notifyScrollState();
+        invalidate();
         return true;
+    }
+
+    private void notifyScrollState() {
+        if (scrollStateListener != null) {
+            scrollStateListener.onScrollChanged(scrollOffsetY, getMaxScrollY(), pageHeightPx);
+        }
     }
 
     public boolean hasContent() {
@@ -358,16 +441,18 @@ public class HandwritingView extends View {
         activeStroke = null;
         resetActivePencilPaths();
         clearBackingBitmap();
+        scrollOffsetY = 0f;
+        notifyScrollState();
         invalidate();
     }
 
     /**
-     * Exports the handwritten note cropped cleanly to the actual written vertical range
-     * (so short notes stay compact and tall multi-page notes export every written line).
+     * Exports the written content cleanly cropped to just below the lowest stroke
+     * (never includes the scrollbar overlay).
      */
     public Bitmap exportToBitmap() {
         int w = Math.max(getWidth(), 1);
-        int fullH = Math.max(getHeight(), 1);
+        int fullH = Math.max(pageHeightPx, Math.max(getHeight(), 1));
 
         float maxY = 0f;
         for (StrokeRecord record : strokes) {
@@ -388,9 +473,10 @@ public class HandwritingView extends View {
         Bitmap bitmap = Bitmap.createBitmap(w, exportH, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
         canvas.drawColor(Color.WHITE);
-        renderGuides(canvas, w, exportH);
+        renderGuides(canvas, w, 0f, exportH);
         if (backingBitmap != null) {
-            canvas.drawBitmap(backingBitmap, 0f, 0f, null);
+            Rect src = new Rect(0, 0, Math.min(w, backingBitmap.getWidth()), Math.min(exportH, backingBitmap.getHeight()));
+            canvas.drawBitmap(backingBitmap, src, src, null);
         }
         return bitmap;
     }
@@ -399,24 +485,54 @@ public class HandwritingView extends View {
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         if (w > 0 && h > 0) {
-            if (backingBitmap != null) {
-                backingBitmap.recycle();
-                backingBitmap = null;
+            if (pageHeightPx < h) {
+                pageHeightPx = Math.max(h, (int) (INITIAL_PAGE_HEIGHT_DP * density));
             }
-            backingBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-            backingCanvas = new Canvas(backingBitmap);
-            redrawAllStrokes();
+            allocateBackingBitmap(w, pageHeightPx);
+            scrollOffsetY = clamp(scrollOffsetY, 0f, getMaxScrollY());
+            notifyScrollState();
         }
+    }
+
+    private void allocateBackingBitmap(int w, int h) {
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+        if (backingBitmap != null) {
+            backingBitmap.recycle();
+            backingBitmap = null;
+        }
+        backingBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        backingCanvas = new Canvas(backingBitmap);
+        redrawAllStrokes();
     }
 
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        canvas.drawColor(Color.WHITE);
-        renderGuides(canvas, getWidth(), getHeight());
-        if (backingBitmap != null) {
-            canvas.drawBitmap(backingBitmap, 0f, 0f, null);
+        int vw = getWidth();
+        int vh = getHeight();
+        if (vw <= 0 || vh <= 0) {
+            return;
         }
+
+        canvas.drawColor(Color.WHITE);
+
+        // 1. Page content translated by native scrollOffsetY
+        canvas.save();
+        canvas.translate(0f, -scrollOffsetY);
+        renderGuides(canvas, vw, scrollOffsetY, scrollOffsetY + vh);
+
+        if (backingBitmap != null) {
+            int top = clampInt((int) Math.floor(scrollOffsetY), 0, Math.max(0, backingBitmap.getHeight() - 1));
+            int bottom = clampInt((int) Math.ceil(scrollOffsetY + vh), top, backingBitmap.getHeight());
+            if (bottom > top) {
+                blitSrcRect.set(0, top, Math.min(vw, backingBitmap.getWidth()), bottom);
+                blitDstRect.set(0, top, Math.min(vw, backingBitmap.getWidth()), bottom);
+                canvas.drawBitmap(backingBitmap, blitSrcRect, blitDstRect, null);
+            }
+        }
+
         if (activeStroke != null && !activeStroke.eraser && activeStroke.tool == ToolType.PENCIL) {
             float avgP = activePencilSampleCount > 0
                     ? activePencilPressureSum / activePencilSampleCount
@@ -425,11 +541,55 @@ public class HandwritingView extends View {
                     activePencilEdgePath, activePencilCorePath,
                     activePencilHeavyPath, activePencilShadePath);
         }
+        canvas.restore();
+
+        // 2. Built-in draggable right-edge scrollbar (works directly with S Pen or finger!)
+        drawDraggableScrollbar(canvas, vw, vh);
     }
 
-    private void renderGuides(Canvas canvas, int width, int height) {
+    private void drawDraggableScrollbar(Canvas canvas, int vw, int vh) {
+        int maxScroll = getMaxScrollY();
+        if (maxScroll <= 0) {
+            return;
+        }
+        float trackW = 14f * density;
+        float marginEnd = 4f * density;
+        float marginVert = 8f * density;
+        float trackLeft = vw - marginEnd - trackW;
+        float trackRight = vw - marginEnd;
+        float trackTop = marginVert;
+        float trackBottom = vh - marginVert;
+        float trackH = Math.max(1f, trackBottom - trackTop);
+
+        trackRect.set(trackLeft, trackTop, trackRight, trackBottom);
+        canvas.drawRoundRect(trackRect, trackW * 0.5f, trackW * 0.5f, scrollTrackPaint);
+
+        float visibleFraction = clamp(vh / (float) Math.max(pageHeightPx, vh), 0.16f, 0.85f);
+        float thumbH = Math.max(46f * density, trackH * visibleFraction);
+        float maxThumbTravel = Math.max(1f, trackH - thumbH);
+        float progress = clamp(scrollOffsetY / (float) maxScroll, 0f, 1f);
+        float thumbTop = trackTop + progress * maxThumbTravel;
+
+        thumbRect.set(trackLeft + 1.5f * density, thumbTop, trackRight - 1.5f * density, thumbTop + thumbH);
+        scrollThumbPaint.setColor(draggingScrollbar || panMode
+                ? Color.parseColor("#3B5BDB")
+                : Color.parseColor("#64748B"));
+        canvas.drawRoundRect(thumbRect, trackW * 0.5f, trackW * 0.5f, scrollThumbPaint);
+
+        // 3 tactile grip bars on the scrollbar thumb so it clearly invites S Pen dragging
+        float cx = thumbRect.centerX();
+        float cy = thumbRect.centerY();
+        float halfBar = 2.6f * density;
+        float gap = 4.2f * density;
+        canvas.drawLine(cx - halfBar, cy - gap, cx + halfBar, cy - gap, scrollGripPaint);
+        canvas.drawLine(cx - halfBar, cy, cx + halfBar, cy, scrollGripPaint);
+        canvas.drawLine(cx - halfBar, cy + gap, cx + halfBar, cy + gap, scrollGripPaint);
+    }
+
+    private void renderGuides(Canvas canvas, int width, float topY, float bottomY) {
         float spacing = 42f * density;
-        for (float y = spacing; y < height; y += spacing) {
+        float startLine = Math.max(spacing, (float) Math.floor(topY / spacing) * spacing);
+        for (float y = startLine; y <= bottomY; y += spacing) {
             canvas.drawLine(0f, y, width, y, guidePaint);
         }
     }
@@ -546,43 +706,107 @@ public class HandwritingView extends View {
         boolean isEraser = toolType == MotionEvent.TOOL_TYPE_ERASER
                 || (isStylus && (event.getButtonState() & MotionEvent.BUTTON_STYLUS_PRIMARY) != 0);
 
-        // Allow 2-finger vertical scrolling anytime inside parent ScrollView without stray marks
+        if (getParent() != null) {
+            getParent().requestDisallowInterceptTouchEvent(true);
+        }
+
+        // --- 1. Native 2-finger vertical scrolling anytime ---
         if (event.getPointerCount() >= 2 && !isStylus && !isEraser) {
-            if (!multiTouchScrolling) {
-                multiTouchScrolling = true;
+            float avgY = (event.getY(0) + event.getY(1)) * 0.5f;
+            if (!twoFingerScrolling) {
+                twoFingerScrolling = true;
+                draggingScrollbar = false;
+                draggingPage = false;
                 cancelRecentAccidentalStroke(event.getEventTime());
+                panLastY = avgY;
+            } else if (action == MotionEvent.ACTION_MOVE) {
+                float dy = avgY - panLastY;
+                panLastY = avgY;
+                scrollByDrag(-dy);
             }
-            if (getParent() != null) {
-                getParent().requestDisallowInterceptTouchEvent(false);
-            }
-            return false;
+            return true;
         }
-
-        if (multiTouchScrolling) {
+        if (twoFingerScrolling) {
             if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-                multiTouchScrolling = false;
+                twoFingerScrolling = false;
+                if (getParent() != null) {
+                    getParent().requestDisallowInterceptTouchEvent(false);
+                }
             }
-            return false;
+            return true;
         }
 
-        // In "Solo S Pen" mode, let 1-finger touches fall through so ScrollView scrolls smoothly!
-        if (stylusOnly && !isStylus && !isEraser) {
-            return false;
+        // --- 2. Right-edge draggable scrollbar (works directly with S Pen OR finger!) ---
+        if (action == MotionEvent.ACTION_DOWN && getMaxScrollY() > 0) {
+            float hitLeft = getWidth() - SCROLLBAR_HIT_WIDTH_DP * density;
+            if (event.getX() >= hitLeft) {
+                if (scrollAnimator != null && scrollAnimator.isRunning()) {
+                    scrollAnimator.cancel();
+                }
+                draggingScrollbar = true;
+                // Jump thumb smoothly if tapping track, or preserve offset if grabbing thumb
+                if (event.getY() >= thumbRect.top && event.getY() <= thumbRect.bottom) {
+                    scrollbarGrabOffsetY = event.getY() - thumbRect.top;
+                } else {
+                    scrollbarGrabOffsetY = thumbRect.height() * 0.5f;
+                    updateScrollFromScrollbarY(event.getY());
+                }
+                invalidate();
+                return true;
+            }
+        }
+        if (draggingScrollbar) {
+            if (action == MotionEvent.ACTION_MOVE) {
+                updateScrollFromScrollbarY(event.getY());
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                draggingScrollbar = false;
+                if (getParent() != null) {
+                    getParent().requestDisallowInterceptTouchEvent(false);
+                }
+                invalidate();
+            }
+            return true;
         }
 
+        // --- 3. Pan/Move mode (S Pen or finger drags page) OR 1-finger drag when Solo S Pen is ON ---
+        boolean shouldPanPage = panMode || (stylusOnly && !isStylus && !isEraser);
+        if (shouldPanPage) {
+            if (action == MotionEvent.ACTION_DOWN) {
+                if (scrollAnimator != null && scrollAnimator.isRunning()) {
+                    scrollAnimator.cancel();
+                }
+                draggingPage = true;
+                panLastY = event.getY();
+                return true;
+            } else if (action == MotionEvent.ACTION_MOVE && draggingPage) {
+                float dy = event.getY() - panLastY;
+                panLastY = event.getY();
+                scrollByDrag(-dy);
+                return true;
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                draggingPage = false;
+                if (getParent() != null) {
+                    getParent().requestDisallowInterceptTouchEvent(false);
+                }
+                return true;
+            }
+            return true;
+        }
+
+        // --- 4. Writing mode (prevent accidental palm touches while stylus is writing) ---
         if (action == MotionEvent.ACTION_DOWN) {
             activePointerIsStylus = isStylus || isEraser;
         } else if (activePointerIsStylus && !isStylus && !isEraser) {
-            return false;
+            return true;
         }
 
         switch (action) {
             case MotionEvent.ACTION_DOWN: {
-                if (getParent() != null) {
-                    getParent().requestDisallowInterceptTouchEvent(true);
+                if (scrollAnimator != null && scrollAnimator.isRunning()) {
+                    scrollAnimator.cancel();
                 }
                 float x = event.getX();
-                float y = event.getY();
+                float y = event.getY() + scrollOffsetY;
                 lastRawX = x;
                 lastRawY = y;
                 lastEventTime = event.getEventTime();
@@ -618,14 +842,14 @@ public class HandwritingView extends View {
                 int historySize = event.getHistorySize();
                 for (int h = 0; h < historySize; h++) {
                     float hx = event.getHistoricalX(0, h);
-                    float hy = event.getHistoricalY(0, h);
+                    float hy = event.getHistoricalY(0, h) + scrollOffsetY;
                     float hp = event.getHistoricalPressure(0, h);
                     float ht = isStylus ? event.getHistoricalAxisValue(MotionEvent.AXIS_TILT, 0, h) : 0f;
                     long hTime = event.getHistoricalEventTime(h);
                     addLiveSample(hx, hy, hp, ht, hTime, isStylus);
                 }
                 float x = event.getX();
-                float y = event.getY();
+                float y = event.getY() + scrollOffsetY;
                 float tilt = isStylus ? event.getAxisValue(MotionEvent.AXIS_TILT) : 0f;
                 addLiveSample(x, y, event.getPressure(), tilt, event.getEventTime(), isStylus);
                 invalidate();
@@ -637,7 +861,7 @@ public class HandwritingView extends View {
                 float strokeMaxY = 0f;
                 if (activeStroke != null) {
                     float x = event.getX();
-                    float y = event.getY();
+                    float y = event.getY() + scrollOffsetY;
                     float tilt = isStylus ? event.getAxisValue(MotionEvent.AXIS_TILT) : 0f;
                     addLiveSample(x, y, event.getPressure(), tilt, event.getEventTime(), isStylus);
 
@@ -685,8 +909,8 @@ public class HandwritingView extends View {
                     getParent().requestDisallowInterceptTouchEvent(false);
                 }
 
-                // Auto-extend page cleanly when writing near the bottom edge
-                if (strokeMaxY > getHeight() - 100f * density) {
+                // Auto-extend sheet seamlessly when writing near the bottom of the page
+                if (strokeMaxY > pageHeightPx - 110f * density) {
                     expandPageByDp(AUTO_EXTEND_STEP_DP);
                 }
                 invalidate();
@@ -696,6 +920,32 @@ public class HandwritingView extends View {
             default:
                 return super.onTouchEvent(event);
         }
+    }
+
+    private void scrollByDrag(float deltaY) {
+        int maxScroll = getMaxScrollY();
+        if (deltaY > 0 && scrollOffsetY + deltaY > maxScroll - 24f * density) {
+            expandPageByDp(AUTO_EXTEND_STEP_DP);
+            maxScroll = getMaxScrollY();
+        }
+        scrollOffsetY = clamp(scrollOffsetY + deltaY, 0f, maxScroll);
+        notifyScrollState();
+        invalidate();
+    }
+
+    private void updateScrollFromScrollbarY(float touchY) {
+        int maxScroll = getMaxScrollY();
+        if (maxScroll <= 0) {
+            return;
+        }
+        float trackH = Math.max(1f, trackRect.height());
+        float thumbH = Math.max(1f, thumbRect.height());
+        float maxTravel = Math.max(1f, trackH - thumbH);
+        float targetThumbTop = clamp(touchY - scrollbarGrabOffsetY, trackRect.top, trackRect.bottom - thumbH);
+        float progress = (targetThumbTop - trackRect.top) / maxTravel;
+        scrollOffsetY = clamp(progress * maxScroll, 0f, maxScroll);
+        notifyScrollState();
+        invalidate();
     }
 
     private void cancelRecentAccidentalStroke(long nowMs) {
@@ -710,7 +960,6 @@ public class HandwritingView extends View {
             redrawAllStrokes();
             invalidate();
         } else {
-            // Bake what was already intentionally drawn before pausing for scroll
             if (!activeStroke.eraser && activeStroke.tool == ToolType.PENCIL && backingCanvas != null) {
                 float avgP = activePencilSampleCount > 0
                         ? activePencilPressureSum / activePencilSampleCount
@@ -732,7 +981,7 @@ public class HandwritingView extends View {
             return;
         }
         long dt = Math.max(1L, timeMs - lastEventTime);
-        float instSpeed = (dist / density) / dt; // dp per ms
+        float instSpeed = (dist / density) / dt;
         smoothedSpeed = smoothedSpeed * 0.65f + instSpeed * 0.35f;
 
         float targetPressure = extractPressure(rawPressure, isStylus, smoothedSpeed);
@@ -802,7 +1051,7 @@ public class HandwritingView extends View {
         return clamp(0.74f - normSpeed * 0.44f, 0.22f, 0.80f);
     }
 
-    // --- V10 Clean Real Graphite Pencil Ribbon Engine (Zero Splatter) ---
+    // --- Clean Real Graphite Pencil Ribbon Engine (Zero Splatter) ---
 
     private void appendPencilDot(
             Sample s,
@@ -858,7 +1107,6 @@ public class HandwritingView extends View {
             float tf1 = clamp((ct - 0.55f) / 0.60f, 0f, 1f);
 
             if (tf0 < 0.75f || tf1 < 0.75f) {
-                // Ultra-tight micro-textured outer border (~0.18dp beyond core -> clean edge, zero splatters)
                 float edgeR0 = (0.90f + prevP * 0.48f) * density * (1f - tf0 * 0.40f);
                 float edgeR1 = (0.90f + cp * 0.48f) * density * (1f - tf1 * 0.40f);
                 appendClockwiseSegment(edgePath, prevX, prevY, edgeR0, cx, cy, edgeR1);
@@ -957,7 +1205,6 @@ public class HandwritingView extends View {
         int r = Color.red(color);
         int g = Color.green(color);
         int b = Color.blue(color);
-        // Authentic matte HB/2B graphite gray instead of flat ink black
         if (r < 40 && g < 40 && b < 55) {
             return Color.rgb(68, 72, 80);
         }

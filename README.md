@@ -6,7 +6,8 @@ Aplicación Android sencilla para apuntar tareas pendientes con fecha límite (p
 
 | Versión | Archivo | Novedades |
 | --- | --- | --- |
-| **V10** (`1.9.0`) — Actual | [CosasPendientes_V10.apk](https://github.com/luisp193/Cosas-Pendientes-AG/raw/main/releases/CosasPendientes_V10.apk) | **Hoja desplazable y extensible al escribir con S Pen** (desliza con 2 dedos, 1 dedo en *Solo S Pen* o usa los botones 3D `↑ Subir / ↓ Bajar / + Más hoja`, crecimiento automático al llegar abajo y visor desplazable para notas largas) + **Lápiz de grafito limpio sin salpicaduras** |
+| **V11** (`1.10.0`) — Actual | [CosasPendientes_V11.apk](https://github.com/luisp193/Cosas-Pendientes-AG/raw/main/releases/CosasPendientes_V11.apk) | **Desplazamiento nativo con el propio S Pen** dentro del lienzo (sin conflictos de `ScrollView`): barra deslizante lateral derecha arrastrable con el S Pen, botón 3D **`✋ Mover`** para arrastrar la hoja con el S Pen, 1 dedo en *Solo S Pen*, 2 dedos siempre y botones `↑ Subir / ↓ Bajar / + Más hoja` |
+| **V10** (`1.9.0`) | [CosasPendientes_V10.apk](https://github.com/luisp193/Cosas-Pendientes-AG/raw/main/releases/CosasPendientes_V10.apk) | Hoja extensible al escribir con S Pen + **Lápiz de grafito limpio sin salpicaduras** |
 | **V9** (`1.8.0`) | [CosasPendientes_V9.apk](https://github.com/luisp193/Cosas-Pendientes-AG/raw/main/releases/CosasPendientes_V9.apk) | Rediseño completo **Zafiro & Porcelana** + **Sistema 3D táctil** (botones, menús, filtros y tarjetas con volumen, brillo superior y efecto físico al pulsar), barra de progreso en cabecera, buscador rápido compatible con S Pen, contadores vivos en filtros, barra lateral semántica de 5 estados, acción rápida **+1d** (reprograma alarma y Calendario) y pill de adjuntos `📎 N` |
 | **V8** (`1.7.0`) | [CosasPendientes_V8.apk](https://github.com/luisp193/Cosas-Pendientes-AG/raw/main/releases/CosasPendientes_V8.apk) | **Autoapuntado en el Calendario Android** + **avisos con sonido** (desde la app y desde el calendario) cuando falte 1 día (*para mañana*) y el día del plazo, hora de aviso personalizable, botón de prueba de sonido y reprogramación tras reiniciar el móvil |
 | **V7** (`1.6.0`) | [CosasPendientes_V7.apk](https://github.com/luisp193/Cosas-Pendientes-AG/raw/main/releases/CosasPendientes_V7.apk) | Corrige pérdida de foto al escribir con S Pen; **múltiples fotos y notas S Pen** por tarea (con selección múltiple en galería y visor Anterior/Siguiente), **edición completa de tareas** (texto, plazo y adjuntos) y corrección de rotación EXIF |
@@ -19,7 +20,7 @@ Aplicación Android sencilla para apuntar tareas pendientes con fecha límite (p
 
 ### Cómo instalarla en Android
 
-1. Descarga el archivo `.apk` más reciente (`CosasPendientes_V10.apk`) desde tu móvil.
+1. Descarga el archivo `.apk` más reciente (`CosasPendientes_V11.apk`) desde tu móvil.
 2. Ábrelo desde las notificaciones o el gestor de archivos.
 3. Si Android lo solicita, permite instalar aplicaciones de orígenes desconocidos para tu navegador o gestor de archivos.
 4. Para actualizar desde una versión anterior, instala la nueva APK encima sin desinstalar la app para conservar tus tareas guardadas.

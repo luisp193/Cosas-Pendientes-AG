@@ -440,39 +440,19 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
 
     private void showHandwritingDialog() {
         View view = LayoutInflater.from(this).inflate(R.layout.dialog_handwriting, null);
-        ScrollView scrollCanvas = view.findViewById(R.id.scrollCanvas);
         HandwritingView handwritingView = view.findViewById(R.id.handwritingView);
         TextView tvToolDesc = view.findViewById(R.id.tvToolDesc);
         Button btnToolPen = view.findViewById(R.id.btnToolPen);
         Button btnToolPencil = view.findViewById(R.id.btnToolPencil);
         Button btnToolFountain = view.findViewById(R.id.btnToolFountain);
         Button btnToolBrush = view.findViewById(R.id.btnToolBrush);
-        SwitchMaterial switchStylusOnly = view.findViewById(R.id.switchStylusOnly);
+        Button btnPanMode = view.findViewById(R.id.btnPanMode);
+        Button btnStylusOnly = view.findViewById(R.id.btnStylusOnly);
         Button btnUndo = view.findViewById(R.id.btnUndoStroke);
         Button btnClear = view.findViewById(R.id.btnClearCanvas);
         Button btnScrollUp = view.findViewById(R.id.btnScrollUp);
         Button btnScrollDown = view.findViewById(R.id.btnScrollDown);
         Button btnAddSpace = view.findViewById(R.id.btnAddSpace);
-
-        float scrollStepPx = 168f * getResources().getDisplayMetrics().density;
-        btnScrollUp.setOnClickListener(v -> scrollCanvas.smoothScrollBy(0, -(int) scrollStepPx));
-        btnScrollDown.setOnClickListener(v -> {
-            int maxScroll = Math.max(0, handwritingView.getHeight() - scrollCanvas.getHeight());
-            if (scrollCanvas.getScrollY() + (int) scrollStepPx >= maxScroll - (int) (40f * getResources().getDisplayMetrics().density)) {
-                handwritingView.expandPageByDp(360);
-                scrollCanvas.post(() -> scrollCanvas.smoothScrollBy(0, (int) scrollStepPx));
-            } else {
-                scrollCanvas.smoothScrollBy(0, (int) scrollStepPx);
-            }
-        });
-        btnAddSpace.setOnClickListener(v -> {
-            if (handwritingView.expandPageByDp(360)) {
-                Toast.makeText(this, R.string.spen_page_extended, Toast.LENGTH_SHORT).show();
-                scrollCanvas.post(() -> scrollCanvas.smoothScrollBy(0, (int) (240f * getResources().getDisplayMetrics().density)));
-            } else {
-                Toast.makeText(this, R.string.spen_page_max, Toast.LENGTH_SHORT).show();
-            }
-        });
 
         Button[] toolButtons = new Button[]{btnToolPen, btnToolPencil, btnToolFountain, btnToolBrush};
         HandwritingView.ToolType[] toolTypes = new HandwritingView.ToolType[]{
@@ -487,26 +467,59 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
                 R.string.tool_desc_fountain,
                 R.string.tool_desc_brush
         };
+        final int[] activeToolIdx = new int[]{0};
 
-        Runnable selectToolZero = () -> {
+        Runnable applyActiveTool = () -> {
+            btnPanMode.setSelected(false);
+            handwritingView.setPanMode(false);
             for (int i = 0; i < toolButtons.length; i++) {
-                toolButtons[i].setSelected(i == 0);
+                toolButtons[i].setSelected(i == activeToolIdx[0]);
             }
-            handwritingView.setToolType(toolTypes[0]);
-            tvToolDesc.setText(toolDescs[0]);
+            handwritingView.setToolType(toolTypes[activeToolIdx[0]]);
+            tvToolDesc.setText(toolDescs[activeToolIdx[0]]);
         };
-        selectToolZero.run();
+        applyActiveTool.run();
 
         for (int i = 0; i < toolButtons.length; i++) {
             final int toolIdx = i;
             toolButtons[i].setOnClickListener(v -> {
-                for (int j = 0; j < toolButtons.length; j++) {
-                    toolButtons[j].setSelected(j == toolIdx);
-                }
-                handwritingView.setToolType(toolTypes[toolIdx]);
-                tvToolDesc.setText(toolDescs[toolIdx]);
+                activeToolIdx[0] = toolIdx;
+                applyActiveTool.run();
             });
         }
+
+        btnPanMode.setOnClickListener(v -> {
+            boolean nextPan = !handwritingView.isPanMode();
+            handwritingView.setPanMode(nextPan);
+            btnPanMode.setSelected(nextPan);
+            if (nextPan) {
+                for (Button b : toolButtons) {
+                    b.setSelected(false);
+                }
+                tvToolDesc.setText(R.string.spen_pan_desc);
+            } else {
+                applyActiveTool.run();
+            }
+        });
+
+        final boolean[] stylusOnlyState = new boolean[]{false};
+        btnStylusOnly.setSelected(false);
+        btnStylusOnly.setOnClickListener(v -> {
+            stylusOnlyState[0] = !stylusOnlyState[0];
+            btnStylusOnly.setSelected(stylusOnlyState[0]);
+            handwritingView.setStylusOnly(stylusOnlyState[0]);
+        });
+
+        btnScrollUp.setOnClickListener(v -> handwritingView.smoothScrollByDp(-168f));
+        btnScrollDown.setOnClickListener(v -> handwritingView.smoothScrollByDp(168f));
+        btnAddSpace.setOnClickListener(v -> {
+            if (handwritingView.expandPageByDp(360)) {
+                Toast.makeText(this, R.string.spen_page_extended, Toast.LENGTH_SHORT).show();
+                handwritingView.smoothScrollByDp(220f);
+            } else {
+                Toast.makeText(this, R.string.spen_page_max, Toast.LENGTH_SHORT).show();
+            }
+        });
 
         int[] swatchIds = new int[]{
                 R.id.colorBlack, R.id.colorBlue, R.id.colorRed,
@@ -556,8 +569,6 @@ public class MainActivity extends AppCompatActivity implements TaskAdapter.OnTas
             });
         }
 
-        switchStylusOnly.setOnCheckedChangeListener((buttonView, isChecked) ->
-                handwritingView.setStylusOnly(isChecked));
         btnUndo.setOnClickListener(v -> handwritingView.undo());
         btnClear.setOnClickListener(v -> handwritingView.clear());
 

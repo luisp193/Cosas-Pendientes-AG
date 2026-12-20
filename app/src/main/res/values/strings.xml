@@ -79,10 +79,12 @@
     <string name="saved_with_calendar">Guardada y apuntada en Calendario con aviso</string>
     <string name="updated_with_calendar">Actualizada en la app y en el Calendario</string>
     <string name="permissions_needed_hint">Permite Notificaciones y Calendario para recibir avisos con sonido</string>
+    <string name="spen_pan_mode">✋ Mover</string>
+    <string name="spen_pan_desc">Modo mover: arrastra la hoja arriba/abajo con el S Pen o el dedo.</string>
     <string name="spen_scroll_up">↑ Subir</string>
     <string name="spen_scroll_down">↓ Bajar</string>
     <string name="spen_add_page">+ Más hoja</string>
-    <string name="spen_scroll_hint">Desliza con 2 dedos (o 1 dedo en Solo S Pen) o usa ↓ Bajar</string>
+    <string name="spen_scroll_hint">Arrastra la barra lateral derecha con el S Pen, pulsa ✋ Mover o ↓ Bajar</string>
     <string name="spen_page_extended">Se añadió más espacio abajo</string>
     <string name="spen_page_max">Tamaño máximo de hoja alcanzado</string>
 </resources>

@@ -5,10 +5,10 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:paddingStart="16dp"
-    android:paddingTop="8dp"
-    android:paddingEnd="16dp"
-    android:paddingBottom="8dp">
+    android:paddingStart="14dp"
+    android:paddingTop="6dp"
+    android:paddingEnd="14dp"
+    android:paddingBottom="6dp">
 
     <TextView
         android:id="@+id/tvToolDesc"
@@ -17,14 +17,14 @@
         android:fontFamily="sans-serif-medium"
         android:text="@string/tool_desc_pen"
         android:textColor="@color/primary_dark"
-        android:textSize="12sp"
+        android:textSize="11.5sp"
         android:textStyle="italic" />
 
     <!-- 3D Tool selector: Boli, Lápiz, Pluma, Pincel -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="6dp"
         android:background="@drawable/bg_3d_tray"
         android:orientation="horizontal"
         android:padding="4dp">
@@ -32,7 +32,7 @@
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnToolPen"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="38dp"
             android:layout_marginEnd="4dp"
             android:layout_weight="1"
             android:background="@drawable/btn_3d_surface"
@@ -40,7 +40,7 @@
             android:fontFamily="sans-serif-medium"
             android:gravity="center"
             android:maxLines="1"
-            android:minHeight="40dp"
+            android:minHeight="38dp"
             android:paddingStart="4dp"
             android:paddingTop="0dp"
             android:paddingEnd="4dp"
@@ -54,7 +54,7 @@
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnToolPencil"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="38dp"
             android:layout_marginEnd="4dp"
             android:layout_weight="1"
             android:background="@drawable/btn_3d_surface"
@@ -62,7 +62,7 @@
             android:fontFamily="sans-serif-medium"
             android:gravity="center"
             android:maxLines="1"
-            android:minHeight="40dp"
+            android:minHeight="38dp"
             android:paddingStart="4dp"
             android:paddingTop="0dp"
             android:paddingEnd="4dp"
@@ -76,7 +76,7 @@
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnToolFountain"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="38dp"
             android:layout_marginEnd="4dp"
             android:layout_weight="1"
             android:background="@drawable/btn_3d_surface"
@@ -84,7 +84,7 @@
             android:fontFamily="sans-serif-medium"
             android:gravity="center"
             android:maxLines="1"
-            android:minHeight="40dp"
+            android:minHeight="38dp"
             android:paddingStart="4dp"
             android:paddingTop="0dp"
             android:paddingEnd="4dp"
@@ -98,14 +98,14 @@
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnToolBrush"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="38dp"
             android:layout_weight="1"
             android:background="@drawable/btn_3d_surface"
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
             android:gravity="center"
             android:maxLines="1"
-            android:minHeight="40dp"
+            android:minHeight="38dp"
             android:paddingStart="4dp"
             android:paddingTop="0dp"
             android:paddingEnd="4dp"
@@ -122,7 +122,7 @@
         android:id="@+id/colorPaletteRow"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="8dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -133,12 +133,12 @@
             android:fontFamily="sans-serif-medium"
             android:text="@string/spen_color_label"
             android:textColor="@color/text_primary"
-            android:textSize="13sp" />
+            android:textSize="12.5sp" />
 
         <View
             android:id="@+id/colorBlack"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="29dp"
+            android:layout_height="29dp"
             android:layout_marginEnd="8dp"
             android:clickable="true"
             android:contentDescription="Negro"
@@ -147,8 +147,8 @@
 
         <View
             android:id="@+id/colorBlue"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="29dp"
+            android:layout_height="29dp"
             android:layout_marginEnd="8dp"
             android:clickable="true"
             android:contentDescription="Azul"
@@ -157,8 +157,8 @@
 
         <View
             android:id="@+id/colorRed"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="29dp"
+            android:layout_height="29dp"
             android:layout_marginEnd="8dp"
             android:clickable="true"
             android:contentDescription="Rojo"
@@ -167,8 +167,8 @@
 
         <View
             android:id="@+id/colorGreen"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="29dp"
+            android:layout_height="29dp"
             android:layout_marginEnd="8dp"
             android:clickable="true"
             android:contentDescription="Verde"
@@ -177,8 +177,8 @@
 
         <View
             android:id="@+id/colorOrange"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="29dp"
+            android:layout_height="29dp"
             android:layout_marginEnd="8dp"
             android:clickable="true"
             android:contentDescription="Naranja"
@@ -187,14 +187,15 @@
 
         <View
             android:id="@+id/colorPurple"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="29dp"
+            android:layout_height="29dp"
             android:clickable="true"
             android:contentDescription="Morado"
             android:elevation="3dp"
             android:focusable="true" />
     </LinearLayout>
 
+    <!-- 3D Mode & Edit row: Mover hoja, Solo S Pen, Deshacer, Borrar -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -202,56 +203,99 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <com.google.android.material.switchmaterial.SwitchMaterial
-            android:id="@+id/switchStylusOnly"
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnPanMode"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="36dp"
+            android:layout_marginEnd="5dp"
             android:layout_weight="1"
+            android:background="@drawable/btn_3d_surface"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:maxLines="1"
+            android:minWidth="0dp"
+            android:minHeight="36dp"
+            android:paddingStart="4dp"
+            android:paddingTop="0dp"
+            android:paddingEnd="4dp"
+            android:paddingBottom="3dp"
+            android:stateListAnimator="@null"
+            android:text="@string/spen_pan_mode"
+            android:textAllCaps="false"
+            android:textColor="@color/text_3d_toggle_selector"
+            android:textSize="11.5sp" />
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnStylusOnly"
+            android:layout_width="0dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="5dp"
+            android:layout_weight="1.05"
+            android:background="@drawable/btn_3d_surface"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:maxLines="1"
+            android:minWidth="0dp"
+            android:minHeight="36dp"
+            android:paddingStart="4dp"
+            android:paddingTop="0dp"
+            android:paddingEnd="4dp"
+            android:paddingBottom="3dp"
+            android:stateListAnimator="@null"
             android:text="@string/spen_only_mode"
-            android:textColor="@color/text_primary"
-            android:textSize="13sp" />
+            android:textAllCaps="false"
+            android:textColor="@color/text_3d_toggle_selector"
+            android:textSize="11.5sp" />
 
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnUndoStroke"
-            android:layout_width="wrap_content"
-            android:layout_height="38dp"
-            android:layout_marginEnd="6dp"
+            android:layout_width="0dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="5dp"
+            android:layout_weight="0.9"
             android:background="@drawable/btn_3d_surface"
+            android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
             android:gravity="center"
+            android:maxLines="1"
             android:minWidth="0dp"
-            android:minHeight="38dp"
-            android:paddingStart="12dp"
+            android:minHeight="36dp"
+            android:paddingStart="4dp"
             android:paddingTop="0dp"
-            android:paddingEnd="12dp"
+            android:paddingEnd="4dp"
             android:paddingBottom="3dp"
             android:stateListAnimator="@null"
             android:text="@string/spen_undo"
             android:textAllCaps="false"
             android:textColor="@color/text_primary"
-            android:textSize="12.5sp" />
+            android:textSize="11.5sp" />
 
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnClearCanvas"
-            android:layout_width="wrap_content"
-            android:layout_height="38dp"
+            android:layout_width="0dp"
+            android:layout_height="36dp"
+            android:layout_weight="0.78"
             android:background="@drawable/btn_3d_danger"
+            android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
             android:gravity="center"
+            android:maxLines="1"
             android:minWidth="0dp"
-            android:minHeight="38dp"
-            android:paddingStart="12dp"
+            android:minHeight="36dp"
+            android:paddingStart="4dp"
             android:paddingTop="0dp"
-            android:paddingEnd="12dp"
+            android:paddingEnd="4dp"
             android:paddingBottom="3dp"
             android:stateListAnimator="@null"
             android:text="@string/spen_clear"
             android:textAllCaps="false"
             android:textColor="@color/status_overdue"
-            android:textSize="12.5sp" />
+            android:textSize="11.5sp" />
     </LinearLayout>
 
-    <!-- 3D Framed Scrollable Handwriting Canvas -->
+    <!-- 3D Framed Handwriting Canvas with native built-in S Pen scrollbar -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="340dp"
@@ -270,20 +314,10 @@
             app:strokeColor="@color/primary_light"
             app:strokeWidth="1dp">
 
-            <ScrollView
-                android:id="@+id/scrollCanvas"
+            <com.luisp193.cosaspendientes.HandwritingView
+                android:id="@+id/handwritingView"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:fadeScrollbars="false"
-                android:fillViewport="true"
-                android:scrollbarStyle="insideOverlay"
-                android:scrollbars="vertical">
-
-                <com.luisp193.cosaspendientes.HandwritingView
-                    android:id="@+id/handwritingView"
-                    android:layout_width="match_parent"
-                    android:layout_height="760dp" />
-            </ScrollView>
+                android:layout_height="match_parent" />
         </com.google.android.material.card.MaterialCardView>
     </FrameLayout>
 
@@ -356,6 +390,7 @@
     </LinearLayout>
 
     <TextView
+        android:id="@+id/tvScrollHint"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
