@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   build:
@@ -50,6 +51,7 @@ jobs:
           if [ -f "releases/$NAME.apk" ]; then echo "nueva=no" >> "$GITHUB_OUTPUT"; else echo "nueva=si" >> "$GITHUB_OUTPUT"; fi
 
       - uses: actions/upload-artifact@v4
+        id: subir
         with:
           name: ${{ steps.ver.outputs.name }}
           path: ${{ steps.ver.outputs.name }}.apk
@@ -81,3 +83,27 @@ jobs:
             --title "Cosas Pendientes V$N" \
             --notes "APK compilado automáticamente desde main (commit ${GITHUB_SHA::7})." \
             --latest
+
+      # Limpieza: deja en Actions las 3 últimas versiones de la app y borra las anteriores.
+      # Solo mira los artefactos cuyo nombre cumple PATRON (nunca el keystore ni otros).
+      # No toca las releases. Si falla, la compilación sigue siendo válida.
+      - name: Borrar versiones antiguas de Actions
+        if: github.ref == 'refs/heads/main' && steps.subir.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PATRON: '^CosasPendientes_V[0-9]+$'
+          CONSERVAR: 3
+        run: |
+          set -euo pipefail
+          LISTA="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
+            --jq '.artifacts[] | select(.expired | not) | [.created_at, (.id | tostring), .name] | @tsv')"
+          printf '%s\n' "$LISTA" | sort -r | awk -F'\t' -v p="$PATRON" -v c="$CONSERVAR" '
+            $3 ~ p {
+              k = ($3 ~ /_V[0-9]+/) ? $3 : $2
+              if (!(k in orden)) orden[k] = ++n
+              if (orden[k] > c) print $2, $3
+            }' | while read -r ID NOMBRE; do
+              echo "Borrando $NOMBRE ($ID)"
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID"
+            done
